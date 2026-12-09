@@ -1,34 +1,45 @@
 # Oramail
 
-Application de messagerie de bureau en Python avec PySide6. Le dépôt contient le code Python transmis, l'interface, le logo, un lanceur Windows et les dépendances.
+Oramail comprend deux éditions :
+- **Version web** à la racine : Next.js, destinée à Vercel et aux navigateurs.
+- **Version PC** dans `desktop/` : application Python/PySide6 conservée pour plus tard.
 
-## Démarrage rapide (Windows)
+## Version web — lancement local
 
-1. Installe Python 3.10 ou plus récent et coche l'option d'ajout au PATH.
-2. Double-clique sur `lancer_oramail.bat`.
-3. Le script crée l'environnement virtuel, installe les dépendances et lance Oramail.
+Prérequis : Node.js 20 ou plus récent.
 
-## Configuration Gmail
-
-Crée un identifiant OAuth de type **Application de bureau** dans Google Cloud, active l'API Gmail, télécharge le fichier JSON et place-le à côté de `oramail.py` sous le nom `credentials.json`. Ce fichier est ignoré par Git.
-
-## Configuration Microsoft Outlook
-
-Crée une application publique dans Microsoft Entra, autorise les flux clients publics et les autorisations déléguées Microsoft Graph nécessaires (`User.Read`, `Mail.ReadWrite`, `Mail.Send`, `offline_access`). Remplace la valeur `MICROSOFT_CLIENT_ID` dans `oramail.py` par l'identifiant de ton application.
-
-## Installation manuelle
-
-```powershell
-py -3 -m venv .venv
-.venv\\Scripts\\activate
-python -m pip install -r requirements.txt
-python oramail.py
+```bash
+npm install
+cp .env.example .env.local
+npm run dev
 ```
 
-## Données et sécurité
+Puis ouvre http://localhost:3000.
 
-Les comptes et jetons sont conservés localement dans `%USERPROFILE%\\Oramail`. Ne publie jamais de jetons, mots de passe ni de fichier `credentials.json`. Le dépôt contient uniquement le code et les fichiers de démarrage.
+## Configuration OAuth requise
 
-## État fonctionnel et limites
+Copie les variables de `.env.example` dans les variables d'environnement Vercel et dans `.env.local` en local. Les URI de redirection doivent être identiques à celles déclarées chez les fournisseurs.
 
-Le code actuel implémente la connexion OAuth, la lecture des messages, la recherche locale, l'envoi, le suivi, l'archivage, la suppression, la réponse et le transfert. La connexion réelle dépend de la configuration OAuth des fournisseurs. La gestion des pièces jointes et la sauvegarde des brouillons ne sont pas implémentées dans cette version. Les opérations spécifiques à Microsoft et Gmail doivent être validées sur des comptes de test. La syntaxe Python du fichier fourni a été vérifiée; cela ne remplace pas un test de bout en bout avec des comptes configurés.
+### Google
+1. Dans Google Cloud Console, crée un identifiant OAuth de type **Application Web**.
+2. Active l'API Gmail.
+3. Ajoute l'URI autorisée `https://TON-DOMAINE/api/auth/google/callback`.
+4. Renseigne `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` et `GOOGLE_REDIRECT_URI`.
+
+### Microsoft
+1. Dans Microsoft Entra, crée une inscription d'application.
+2. Ajoute une plateforme **Web** avec `https://TON-DOMAINE/api/auth/microsoft/callback`.
+3. Crée un secret client et configure les autorisations déléguées Microsoft Graph : `User.Read`, `Mail.ReadWrite`, `Mail.Send`, `offline_access`.
+4. Renseigne `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` et `MICROSOFT_REDIRECT_URI`.
+
+Ajoute également `SESSION_PASSWORD` avec au moins 32 caractères aléatoires. Ne publie jamais les secrets OAuth dans GitHub.
+
+## Fonctions présentes dans cette première version web
+
+Connexion Google/Microsoft, réception et lecture, recherche parmi les messages chargés, envoi, réponse, transfert, suivi, lu/non lu, archivage et corbeille. Les pièces jointes, brouillons modifiables, pagination et gestion de plusieurs comptes restent à développer.
+
+Les jetons OAuth sont conservés dans un cookie de session chiffré et HttpOnly. Pour un déploiement public durable, il faudra ensuite migrer les jetons vers un stockage serveur sécurisé plutôt que de dépendre de la capacité limitée des cookies.
+
+## Version PC
+
+Le code PySide6 d'origine est dans `desktop/`. Vercel ne déploie que l'application web.
