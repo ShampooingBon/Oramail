@@ -1,7 +1,17 @@
+# Python desktop
 .venv/
 __pycache__/
 *.py[cod]
 credentials.json
 token_cache.json
+
+# Next.js / Node
+node_modules/
+.next/
+out/
 .env
+.env.local
+.env.*.local
+
+# OS
 .DS_Store
