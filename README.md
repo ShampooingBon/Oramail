@@ -1,54 +1,34 @@
 # Oramail
 
-Oramail est une application de messagerie de bureau développée en Python avec PySide6.
+Application de messagerie de bureau en Python avec PySide6. Le dépôt contient le code Python transmis, l'interface, le logo, un lanceur Windows et les dépendances.
 
-## Fonctionnalités présentes dans le code
+## Démarrage rapide (Windows)
 
-- Interface graphique Qt avec une barre latérale et une liste de messages.
-- Gestion de plusieurs comptes, avec une limite configurée à 10.
-- Préparation de l'authentification Google et Microsoft.
-- Lecture, rédaction et transfert de messages selon les fonctions implémentées dans l'application.
-- Stockage local des paramètres de comptes dans le dossier utilisateur `Oramail`.
+1. Installe Python 3.10 ou plus récent et coche l'option d'ajout au PATH.
+2. Double-clique sur `lancer_oramail.bat`.
+3. Le script crée l'environnement virtuel, installe les dépendances et lance Oramail.
 
-## Prérequis
+## Configuration Gmail
 
-- Python 3.10 ou version ultérieure
-- Windows, macOS ou Linux avec un environnement graphique compatible Qt
+Crée un identifiant OAuth de type **Application de bureau** dans Google Cloud, active l'API Gmail, télécharge le fichier JSON et place-le à côté de `oramail.py` sous le nom `credentials.json`. Ce fichier est ignoré par Git.
 
-## Installation
+## Configuration Microsoft Outlook
 
-Depuis la racine du dépôt :
+Crée une application publique dans Microsoft Entra, autorise les flux clients publics et les autorisations déléguées Microsoft Graph nécessaires (`User.Read`, `Mail.ReadWrite`, `Mail.Send`, `offline_access`). Remplace la valeur `MICROSOFT_CLIENT_ID` dans `oramail.py` par l'identifiant de ton application.
 
-```bash
-python -m venv .venv
-```
-
-Sous Windows :
+## Installation manuelle
 
 ```powershell
-.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+py -3 -m venv .venv
+.venv\\Scripts\\activate
+python -m pip install -r requirements.txt
 python oramail.py
 ```
 
-Sous macOS ou Linux :
+## Données et sécurité
 
-```bash
-source .venv/bin/activate
-pip install -r requirements.txt
-python oramail.py
-```
+Les comptes et jetons sont conservés localement dans `%USERPROFILE%\\Oramail`. Ne publie jamais de jetons, mots de passe ni de fichier `credentials.json`. Le dépôt contient uniquement le code et les fichiers de démarrage.
 
-## Dépendances
+## État fonctionnel et limites
 
-Le code utilise notamment PySide6 et requests. Les dépendances exactes doivent être déclarées dans `requirements.txt`.
-
-## Configuration des fournisseurs
-
-L'authentification Google nécessite un fichier OAuth `credentials.json` configuré dans Google Cloud. Microsoft nécessite un identifiant d'application (Client ID) configuré dans Microsoft Entra.
-
-Ne publie jamais de secret, jeton OAuth, mot de passe ou fichier de credentials dans ce dépôt. Utilise des variables d'environnement ou des fichiers locaux ignorés par Git.
-
-## État du projet
-
-Ce dépôt documente le code Python de bureau Oramail. Les connexions aux fournisseurs de messagerie nécessitent une configuration OAuth valide et des essais avec des comptes de test avant toute utilisation réelle.
+Le code actuel implémente la connexion OAuth, la lecture des messages, la recherche locale, l'envoi, le suivi, l'archivage, la suppression, la réponse et le transfert. La connexion réelle dépend de la configuration OAuth des fournisseurs. La gestion des pièces jointes et la sauvegarde des brouillons ne sont pas implémentées dans cette version. Les opérations spécifiques à Microsoft et Gmail doivent être validées sur des comptes de test. La syntaxe Python du fichier fourni a été vérifiée; cela ne remplace pas un test de bout en bout avec des comptes configurés.
