@@ -1,6 +1,7 @@
 import {NextRequest,NextResponse} from "next/server";
 import {gmailClient} from "@/lib/google";
 import {getSession} from "@/lib/session";
+import {graphToken} from "@/lib/microsoft";
 export const runtime="nodejs";
 export async function POST(req:NextRequest){
  try{
@@ -15,9 +16,9 @@ export async function POST(req:NextRequest){
    else return NextResponse.json({error:"Action inconnue."},{status:400});
    await gmail.users.messages.modify({userId:"me",id,requestBody:{addLabelIds:add,removeLabelIds:remove}});
   }else{
-   if(!s.accessToken)throw new Error("Session Microsoft expirée, reconnectez-vous.");
+   const token=await graphToken();
    const base="https://graph.microsoft.com/v1.0/me/messages/"+encodeURIComponent(id);let r:Response;
-   if(action==="read")r=await fetch(base,{method:"PATCH",headers:{Authorization:"Bearer "+s.accessToken,"Content-Type":"application/json"},body:JSON.stringify({isRead:!value})});
+   if(action==="read")r=await fetch(base,{method:"PATCH",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({isRead:!value})});
    else if(action==="star")r=await fetch(base+"/flag",{method:"PATCH",headers:{Authorization:"Bearer "+s.accessToken,"Content-Type":"application/json"},body:JSON.stringify({flag:{flagStatus:value?"flagged":"notFlagged"}})});
    else if(action==="archive"||action==="delete")r=await fetch(base+"/move",{method:"POST",headers:{Authorization:"Bearer "+s.accessToken,"Content-Type":"application/json"},body:JSON.stringify({destinationId:action==="archive"?"archive":"deleteditems"})});
    else return NextResponse.json({error:"Action inconnue."},{status:400});
