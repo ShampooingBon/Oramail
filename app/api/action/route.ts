@@ -19,8 +19,8 @@ export async function POST(req:NextRequest){
    const token=await graphToken();
    const base="https://graph.microsoft.com/v1.0/me/messages/"+encodeURIComponent(id);let r:Response;
    if(action==="read")r=await fetch(base,{method:"PATCH",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({isRead:!value})});
-   else if(action==="star")r=await fetch(base+"/flag",{method:"PATCH",headers:{Authorization:"Bearer "+s.accessToken,"Content-Type":"application/json"},body:JSON.stringify({flag:{flagStatus:value?"flagged":"notFlagged"}})});
-   else if(action==="archive"||action==="delete")r=await fetch(base+"/move",{method:"POST",headers:{Authorization:"Bearer "+s.accessToken,"Content-Type":"application/json"},body:JSON.stringify({destinationId:action==="archive"?"archive":"deleteditems"})});
+   else if(action==="star")r=await fetch(base+"/flag",{method:"PATCH",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({flag:{flagStatus:value?"flagged":"notFlagged"}})});
+   else if(action==="archive"||action==="delete")r=await fetch(base+"/move",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({destinationId:action==="archive"?"archive":"deleteditems"})});
    else return NextResponse.json({error:"Action inconnue."},{status:400});
    if(!r.ok)throw new Error("Action Microsoft impossible ("+r.status+").");
   }
