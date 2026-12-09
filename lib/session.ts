@@ -11,17 +11,27 @@ export type MailSession = {
   oauthState?: string;
 };
 
-const password = process.env.SESSION_PASSWORD;
-if (process.env.NODE_ENV === "production" && (!password || password.length < 32)) {
-  throw new Error("SESSION_PASSWORD doit contenir au moins 32 caractères.");
+function getSessionOptions(): SessionOptions {
+  const password = process.env.SESSION_PASSWORD;
+
+  // Validate at request time, not during Next.js build-time route analysis.
+  if (process.env.NODE_ENV === "production" && (!password || password.length < 32)) {
+    throw new Error("Configuration serveur manquante : SESSION_PASSWORD doit contenir au moins 32 caractères.");
+  }
+
+  return {
+    cookieName: "oramail_session",
+    password: password || "development-only-session-password-change-me-123456",
+    cookieOptions: {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 7
+    }
+  };
 }
 
-export const sessionOptions: SessionOptions = {
-  cookieName: "oramail_session",
-  password: password || "development-only-session-password-change-me-123456",
-  cookieOptions: { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 7 }
-};
-
 export async function getSession() {
-  return getIronSession<MailSession>(await cookies(), sessionOptions);
+  return getIronSession<MailSession>(await cookies(), getSessionOptions());
 }
