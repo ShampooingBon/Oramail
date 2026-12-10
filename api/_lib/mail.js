@@ -1,20 +1,27 @@
+const { env } = require('./core');
 const OA = 'https://login.microsoftonline.com/common/oauth2/v2.0/';
 const P = {
   google: { auth: 'https://accounts.google.com/o/oauth2/v2/auth', token: 'https://oauth2.googleapis.com/token',
-    id: () => process.env.GOOGLE_CLIENT_ID, secret: () => process.env.GOOGLE_CLIENT_SECRET,
+    id: () => env('GOOGLE_CLIENT_ID'), secret: () => env('GOOGLE_CLIENT_SECRET'),
     scope: 'openid email https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/gmail.send', extra: { access_type: 'offline', prompt: 'consent' } },
-  microsoft: { auth: OA + 'authorize', token: OA + 'token', id: () => process.env.MICROSOFT_CLIENT_ID, secret: () => process.env.MICROSOFT_CLIENT_SECRET,
+  microsoft: { auth: OA + 'authorize', token: OA + 'token', id: () => env('MICROSOFT_CLIENT_ID'), secret: () => env('MICROSOFT_CLIENT_SECRET'),
     scope: 'offline_access User.Read Mail.ReadWrite Mail.Send', extra: { prompt: 'select_account' } } };
 const GB = 'https://gmail.googleapis.com/gmail/v1/users/me', MB = 'https://graph.microsoft.com/v1.0/me';
 const api = async (url, at, o = {}) => {
   const r = await fetch(url, { ...o, headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json', ...(o.headers || {}) } });
   if (!r.ok) throw new Error('Fournisseur (' + r.status + ') ' + (await r.text()).slice(0, 160)); return r.status === 204 ? null : r.json(); };
 const form = o => ({ method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(o) });
+const NEED = { google: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'], microsoft: ['MICROSOFT_CLIENT_ID', 'MICROSOFT_CLIENT_SECRET'] };
+exports.missing = p => { const bad = [...NEED[p], 'APP_SECRET', 'UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN'].filter(n => !env(n));
+  if (!bad.length) { const id = env(p === 'google' ? 'GOOGLE_CLIENT_ID' : 'MICROSOFT_CLIENT_ID');
+    if (p === 'google' && !/\.apps\.googleusercontent\.com$/.test(id)) bad.push('GOOGLE_CLIENT_ID (format invalide : doit finir par .apps.googleusercontent.com)');
+    if (p === 'microsoft' && !/^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)) bad.push('MICROSOFT_CLIENT_ID (format invalide : doit ressembler à xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx)'); }
+  return bad; };
 exports.authUrl = (p, redirect, state) => { const c = P[p];
   return c.auth + '?' + new URLSearchParams({ client_id: c.id(), redirect_uri: redirect, response_type: 'code', scope: c.scope, state, ...c.extra }); };
 exports.exchange = async (p, code, redirect) => { const c = P[p];
   const j = await (await fetch(c.token, form({ client_id: c.id(), client_secret: c.secret(), code, redirect_uri: redirect, grant_type: 'authorization_code' }))).json();
-  if (!j.access_token || !j.refresh_token) throw new Error(j.error_description || 'Autorisation refusée ou incomplète');
+  if (!j.access_token || !j.refresh_token) throw new Error((j.error ? j.error + ' : ' : '') + (j.error_description || 'Autorisation refusée ou incomplète (pas de jeton de rafraîchissement)'));
   const email = p === 'google' ? (await api(GB + '/profile', j.access_token)).emailAddress : ((m) => m.mail || m.userPrincipalName)(await api(MB, j.access_token));
   return { email, refresh: j.refresh_token }; };
 exports.refresh = async (p, rt) => { const c = P[p];
@@ -88,6 +95,6 @@ Merci de faire confiance à Oramail.
 
 L'équipe Oramail
 `;
-exports.welcome = async to => { const port = +process.env.WELCOME_SMTP_PORT || 587;
-  const t = require('nodemailer').createTransport({ host: process.env.WELCOME_SMTP_HOST, port, secure: port === 465, auth: { user: process.env.WELCOME_SMTP_USER, pass: process.env.WELCOME_SMTP_PASSWORD } });
+exports.welcome = async to => { const port = +env('WELCOME_SMTP_PORT') || 587;
+  const t = require('nodemailer').createTransport({ host: env('WELCOME_SMTP_HOST'), port, secure: port === 465, auth: { user: env('WELCOME_SMTP_USER'), pass: env('WELCOME_SMTP_PASSWORD') } });
   await t.sendMail({ from: '"Équipe Oramail" <oramail.equipe@ebv.com>', to, subject: 'Bienvenue sur Oramail !', text: WELCOME }); };
