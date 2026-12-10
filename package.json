@@ -1,0 +1,9 @@
+{
+  "name": "oramail",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Oramail : messagerie web (Gmail et Outlook), prête pour Vercel",
+  "engines": { "node": "20.x" },
+  "scripts": { "dev": "vercel dev" },
+  "dependencies": { "nodemailer": "^6.9.14" }
+}

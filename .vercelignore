@@ -1,0 +1,9 @@
+desktop
+node_modules
+.git
+.env
+*.md
+*.zip
+*.mp4
+*.mov
+*.psd
