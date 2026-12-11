@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const { env, enc, dec, db, cookies, setCookie, session, startSession } = require('./_lib/core');
 const M = require('./_lib/mail');
+const IMAP = require('./_lib/imap');
 const MAX = 10, MS_ON = env('MICROSOFT_ENABLED') === '1', PROV = { google: true, microsoft: MS_ON };
 const WELCOME_TXT = 'Bonjour bienvenue dans Oramail!\n\nToute l’équipe Oramail est heureuse de vous accueillir dans votre nouvel espace de messagerie.\n\nVous pourrez bientôt utiliser Oramail pour envoyer et recevoir vos e-mails, gérer vos pièces jointes et organiser vos conversations simplement.\n\nMerci de faire confiance à Oramail.\n\nÀ bientôt,\n\nL’équipe Oramail';
 // Messages officiels Oramail : stockés par utilisateur, indépendants de Gmail.
@@ -80,15 +81,27 @@ module.exports = async (req, res) => {
     if (req.method === 'POST' && req.headers['x-oramail'] !== '1') return json(403, { error: 'Requête refusée' });
     const b = req.body || {}, user = (await db.get('u:' + uid)) || { accounts: [] };
     const acc = () => { const a = user.accounts.find(x => x.id === (q.acc || b.acc)); if (!a) throw new Error('Compte introuvable'); return a; };
-    const tok = async a => { const old = dec(a.rt), t = await M.refresh(a.provider, old); if (t.rt && t.rt !== old) { a.rt = enc(t.rt); await db.set('u:' + uid, user); } return t.at; };
+    if (route === 'connect/other') {
+      if (user.accounts.length >= MAX && !user.accounts.some(x => x.email.toLowerCase() === String(b.email || '').trim().toLowerCase())) throw new Error('Maximum 10 comptes atteint');
+      const config = IMAP.config(b);
+      await IMAP.test(config);
+      const id = rid('imap', config.email), accountUid = 'account:' + id;
+      const account = { id, uid: accountUid, provider: 'imap', email: config.email, secret: enc(JSON.stringify(config)), picture: '' };
+      const index = user.accounts.findIndex(x => x.id === id);
+      if (index >= 0) user.accounts[index] = account; else user.accounts.push(account);
+      await db.set('u:' + uid, user); await db.set('e:' + config.email, accountUid);
+      await official(accountUid);
+      return json(200, { ok: true, account: { id, email: config.email, provider: 'imap' } });
+    }
+    const tok = async a => { if (a.provider === 'imap') return JSON.parse(dec(a.secret)); const old = dec(a.rt), t = await M.refresh(a.provider, old); if (t.rt && t.rt !== old) { a.rt = enc(t.rt); await db.set('u:' + uid, user); } return t.at; };
     if (route === 'me') return json(200, { providers: PROV, accounts: user.accounts.map(({ id, provider, email, picture }) => ({ id, provider, email, picture })) });
     if (route === 'messages') {
       const a = acc(), accountUid = a.uid || uid;
       if (q.folder === 'official') return json(200, { items: await official(accountUid), next: null });
-      const r = await M.list(a.provider, await tok(a), q.folder, q.page);
+      const r = a.provider === 'imap' ? await IMAP.list(await tok(a), q.folder, q.page) : await M.list(a.provider, await tok(a), q.folder, q.page);
       if (q.folder === 'inbox' && !q.page) r.items = (await official(accountUid)).filter(x => x.pin).concat(r.items); // même message que dans « Officiel »
       return json(200, r); }
-    if (route === 'attachment') { const a = acc(), buf = await M.attachment(a.provider, await tok(a), q.id, q.aid);
+    if (route === 'attachment') { const a = acc(), buf = a.provider === 'imap' ? await IMAP.attachment(await tok(a), q.id, q.aid) : await M.attachment(a.provider, await tok(a), q.id, q.aid);
       const imageType = /^image\/(png|jpeg|gif|webp|avif)$/i.test(q.type || '') ? q.type : 'application/octet-stream';
       const inline = q.inline === '1' && imageType !== 'application/octet-stream';
       res.setHeader('Content-Type', imageType); res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -97,8 +110,8 @@ module.exports = async (req, res) => {
       const a = acc(), accountUid = a.uid || uid, l = await official(accountUid), x = l.find(y => y.id === b.id);
       if (!x || !['read', 'star'].includes(b.action)) throw new Error('Action indisponible pour un message officiel');
       if (b.action === 'read') x.unread = !b.value; else x.star = !!b.value; await db.set('o:' + accountUid, l); return json(200, { ok: true }); }
-    if (route === 'action') { const a = acc(); await M.act(a.provider, await tok(a), b.id, b.action, b.value); return json(200, { ok: true }); }
-    if (route === 'contacts') { const a = acc(); return json(200, { items: await M.contacts(a.provider, await tok(a)) }); }
+    if (route === 'action') { const a = acc(); if (a.provider === 'imap') await IMAP.act(await tok(a), b.id, b.action, b.value); else await M.act(a.provider, await tok(a), b.id, b.action, b.value); return json(200, { ok: true }); }
+    if (route === 'contacts') { const a = acc(); return json(200, { items: a.provider === 'imap' ? await IMAP.contacts() : await M.contacts(a.provider, await tok(a)) }); }
     if (route === 'upload') {
       acc();
       const id = String(b.id || ''), index = Number(b.index), data = String(b.data || '');
@@ -123,7 +136,7 @@ module.exports = async (req, res) => {
       const total = attachments.reduce((n,f)=>n+Buffer.byteLength(String(f.data||''),'base64'),0);
       const max = 18*1024*1024;
       if (total > max) throw new Error('Les pièces jointes ne peuvent pas dépasser 18 Mo au total par envoi.');
-      await M.send(a.provider, at, { ...b, attachments });
+      if (a.provider === 'imap') await IMAP.send(at, { ...b, attachments }); else await M.send(a.provider, at, { ...b, attachments });
       if (used.length) await Promise.all(used.map(k=>db.del(k)));
       return json(200, { ok: true });
     }
