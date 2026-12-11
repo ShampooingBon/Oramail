@@ -36,16 +36,19 @@ module.exports = async (req, res) => {
         if (q.error) throw new Error(q.error_description || q.error);
         const t = await M.exchange(m[1], q.code, `${base}/api/auth/${m[1]}/callback`), mail = t.email.toLowerCase();
         const id = rid(m[1], t.email);
-        // Chaque compte connecté possède désormais son propre espace utilisateur.
-        // On ne réutilise plus le uid de la session précédente ni le mapping e-mail historique,
-        // car ils pouvaient regrouper plusieurs adresses dans le même espace.
-        const uid = 'account:' + id;
+        // Le compte Oramail conserve une liste commune de comptes connectés.
+        // Chaque adresse garde toutefois son propre UID pour ses messages officiels.
+        const accountUid = 'account:' + id;
+        const uid = session(req) || crypto.randomUUID();
         const user = (await db.get('u:' + uid)) || { accounts: [] };
-        const first = user.accounts.length === 0;
         const ex = user.accounts.find(a => a.id === id);
-        if (ex) { ex.rt = enc(t.refresh); if (t.picture) ex.picture = t.picture; } else { if (user.accounts.length >= MAX) throw new Error('Maximum 10 comptes atteint'); user.accounts.push({ id, provider: m[1], email: t.email, rt: enc(t.refresh), picture: t.picture || '' }); }
-        await db.set('u:' + uid, user); await db.set('e:' + mail, uid); startSession(res, uid); setCookie(res, 'st', '', 0);
-        await official(uid); // crée le message officiel de bienvenue (une seule fois, interne : rien n'est envoyé par Gmail)
+        if (ex) { ex.rt = enc(t.refresh); ex.uid = accountUid; if (t.picture) ex.picture = t.picture; }
+        else {
+          if (user.accounts.length >= MAX) throw new Error('Maximum 10 comptes atteint');
+          user.accounts.push({ id, uid: accountUid, provider: m[1], email: t.email, rt: enc(t.refresh), picture: t.picture || '' });
+        }
+        await db.set('u:' + uid, user); await db.set('e:' + mail, accountUid); startSession(res, uid); setCookie(res, 'st', '', 0);
+        await official(accountUid); // messages officiels propres à cette adresse
         return go('/');
       } catch (e) { return go('/?error=' + encodeURIComponent(e.message)); }
     }
@@ -58,17 +61,18 @@ module.exports = async (req, res) => {
     const tok = async a => { const old = dec(a.rt), t = await M.refresh(a.provider, old); if (t.rt && t.rt !== old) { a.rt = enc(t.rt); await db.set('u:' + uid, user); } return t.at; };
     if (route === 'me') return json(200, { providers: PROV, accounts: user.accounts.map(({ id, provider, email, picture }) => ({ id, provider, email, picture })) });
     if (route === 'messages') {
-      if (q.folder === 'official') return json(200, { items: await official(uid), next: null });
-      const a = acc(), r = await M.list(a.provider, await tok(a), q.folder, q.page);
-      if (q.folder === 'inbox' && !q.page) r.items = (await official(uid)).filter(x => x.pin).concat(r.items); // même message que dans « Officiel »
+      const a = acc(), accountUid = a.uid || uid;
+      if (q.folder === 'official') return json(200, { items: await official(accountUid), next: null });
+      const r = await M.list(a.provider, await tok(a), q.folder, q.page);
+      if (q.folder === 'inbox' && !q.page) r.items = (await official(accountUid)).filter(x => x.pin).concat(r.items); // même message que dans « Officiel »
       return json(200, r); }
     if (route === 'attachment') { const a = acc(), buf = await M.attachment(a.provider, await tok(a), q.id, q.aid);
       res.setHeader('Content-Type', 'application/octet-stream'); res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Content-Disposition', "attachment; filename*=UTF-8''" + encodeURIComponent(q.name || 'piece-jointe')); return res.end(buf); }
     if (route === 'action' && String(b.id).startsWith('oramail:')) {
-      const l = await official(uid), x = l.find(y => y.id === b.id);
+      const a = acc(), accountUid = a.uid || uid, l = await official(accountUid), x = l.find(y => y.id === b.id);
       if (!x || !['read', 'star'].includes(b.action)) throw new Error('Action indisponible pour un message officiel');
-      if (b.action === 'read') x.unread = !b.value; else x.star = !!b.value; await db.set('o:' + uid, l); return json(200, { ok: true }); }
+      if (b.action === 'read') x.unread = !b.value; else x.star = !!b.value; await db.set('o:' + accountUid, l); return json(200, { ok: true }); }
     if (route === 'action') { const a = acc(); await M.act(a.provider, await tok(a), b.id, b.action, b.value); return json(200, { ok: true }); }
     if (route === 'send') { const a = acc(); await M.send(a.provider, await tok(a), b.to, b.subject, b.body); return json(200, { ok: true }); }
     if (route === 'remove') { acc(); user.accounts = user.accounts.filter(x => x.id !== b.acc); await db.set('u:' + uid, user); return json(200, { ok: true }); }
