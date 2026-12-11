@@ -174,9 +174,8 @@ function compose(p = {}) {
   };
   c.onclick=()=>w.remove();
   send.onclick=async()=>{
-    const current=rows.to.input.value.trim();if(current&&addAddress('to',current))rows.to.input.value='';
-    if(rows.cc.input.value.trim()&&addAddress('cc',rows.cc.input.value.trim()))rows.cc.input.value='';
-    if(rows.bcc.input.value.trim()&&addAddress('bcc',rows.bcc.input.value.trim()))rows.bcc.input.value='';
+    const pending=[['to',rows.to.input],['cc',rows.cc.input],['bcc',rows.bcc.input]];
+    for(const [key,input] of pending){const value=input.value.trim();if(value){if(!addAddress(key,value))return;input.value='';}}
     if(!recipients.to.length){er.textContent='Ajoute au moins une adresse dans le champ À.';return;}
     send.disabled=true;er.textContent='';
     try{await api('send',{body:{acc:S.acc.id,to:recipients.to,cc:recipients.cc,bcc:recipients.bcc,subject:sj.value,body:tx.value,attachments:attachments.map(({name,type,data})=>({name,type,data}))}});w.remove();status('Message envoyé');if(S.folder==='sent')load();}
