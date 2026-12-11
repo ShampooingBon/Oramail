@@ -3,9 +3,9 @@ const OA = 'https://login.microsoftonline.com/common/oauth2/v2.0/';
 const P = {
   google: { auth: 'https://accounts.google.com/o/oauth2/v2/auth', token: 'https://oauth2.googleapis.com/token',
     id: () => env('GOOGLE_CLIENT_ID'), secret: () => env('GOOGLE_CLIENT_SECRET'),
-    get scope() { return 'openid email profile https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/gmail.send' + (env('GOOGLE_FULL_DELETE') === '1' ? ' https://mail.google.com/' : ''); }, extra: { access_type: 'offline', prompt: 'consent' } },
+    get scope() { return 'openid email profile https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/contacts.readonly' + (env('GOOGLE_FULL_DELETE') === '1' ? ' https://mail.google.com/' : ''); }, extra: { access_type: 'offline', prompt: 'consent' } },
   microsoft: { auth: OA + 'authorize', token: OA + 'token', id: () => env('MICROSOFT_CLIENT_ID'), secret: () => env('MICROSOFT_CLIENT_SECRET'),
-    scope: 'offline_access User.Read Mail.ReadWrite Mail.Send', extra: { prompt: 'select_account' } } };
+    scope: 'offline_access User.Read Mail.ReadWrite Mail.Send Contacts.Read', extra: { prompt: 'select_account' } } };
 const GB = 'https://gmail.googleapis.com/gmail/v1/users/me', MB = 'https://graph.microsoft.com/v1.0/me';
 const api = async (url, at, o = {}) => {
   const r = await fetch(url, { ...o, headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json', ...(o.headers || {}) } });
@@ -28,6 +28,20 @@ exports.exchange = async (p, code, redirect) => { const c = P[p];
 exports.refresh = async (p, rt) => { const c = P[p];
   const j = await (await fetch(c.token, form({ client_id: c.id(), client_secret: c.secret(), refresh_token: rt, grant_type: 'refresh_token', ...(p === 'microsoft' ? { scope: c.scope } : {}) }))).json();
   if (!j.access_token) throw new Error('Session expirée : retire puis reconnecte ce compte'); return { at: j.access_token, rt: j.refresh_token }; };
+
+exports.contacts = async (p, at) => {
+  if (p === 'google') {
+    const j = await api('https://people.googleapis.com/v1/people/me/connections?pageSize=1000&personFields=names,emailAddresses,photos', at);
+    return (j.connections || []).flatMap(x => (x.emailAddresses || []).map(e => ({
+      name: (x.names || []).find(n => n.metadata && n.metadata.primary)?.displayName || (x.names || [])[0]?.displayName || e.value,
+      email: e.value, photo: (x.photos || []).find(z => z.default === false)?.url || ''
+    }))).filter(x => x.email).sort((a,b) => a.name.localeCompare(b.name, 'fr'));
+  }
+  const j = await api(MB + '/contacts?$top=500&$select=displayName,emailAddresses', at);
+  return (j.value || []).flatMap(x => (x.emailAddresses || []).map(e => ({
+    name: x.displayName || e.address, email: e.address, photo: ''
+  }))).filter(x => x.email).sort((a,b) => a.name.localeCompare(b.name, 'fr'));
+};
 
 const strip = h => (h || '').replace(/<(script|style)[\s\S]*?<\/\1>/gi, '').replace(/<br\s*\/?>|<\/p>/gi, '\n').replace(/<[^>]+>/g, '')
   .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').trim();
@@ -76,13 +90,34 @@ exports.act = async (p, at, id, action, v) => {
   const d = action === 'read' ? { isRead: !!v } : action === 'star' ? { flag: { flagStatus: v ? 'flagged' : 'notFlagged' } } : null;
   if (!d) throw new Error('Action inconnue'); return api(`${MB}/messages/${id}`, at, { method: 'PATCH', body: JSON.stringify(d) });
 };
-exports.send = async (p, at, to, subject, body) => {
-  to = String(to).replace(/[\r\n]/g, '').trim(); subject = String(subject || '').replace(/[\r\n]/g, ' ');
-  if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(to)) throw new Error('Adresse du destinataire invalide');
-  if (p === 'google') { const raw = [`To: ${to}`, `Subject: =?UTF-8?B?${Buffer.from(subject).toString('base64')}?=`, 'MIME-Version: 1.0',
-      'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', Buffer.from(String(body || '')).toString('base64')].join('\r\n');
-    return api(GB + '/messages/send', at, { method: 'POST', body: JSON.stringify({ raw: Buffer.from(raw).toString('base64url') }) }); }
-  return api(MB + '/sendMail', at, { method: 'POST', body: JSON.stringify({ message: { subject, body: { contentType: 'Text', content: String(body || '') }, toRecipients: [{ emailAddress: { address: to } }] }, saveToSentItems: true }) });
+exports.send = async (p, at, data) => {
+  const clean = v => [...new Set((Array.isArray(v) ? v : String(v || '').split(/[;,]+/)).map(x => String(x).trim()).filter(Boolean))];
+  const to = clean(data.to), cc = clean(data.cc), bcc = clean(data.bcc);
+  const all = [...to, ...cc, ...bcc];
+  if (!to.length || all.some(x => !/^[^\\s@,;<>]+@[^\\s@,;<>]+\\.[^\\s@,;<>]+$/.test(x))) throw new Error('Vérifie les adresses : au moins un destinataire À est obligatoire.');
+  const subject = String(data.subject || '').replace(/[\\r\\n]/g, ' ');
+  const body = String(data.body || ''), attachments = Array.isArray(data.attachments) ? data.attachments : [];
+  if (p === 'google') {
+    const enc = s => Buffer.from(String(s), 'utf8').toString('base64').replace(/.{1,76}/g, '$&\\r\\n');
+    const boundary = 'oramail_' + require('crypto').randomBytes(12).toString('hex');
+    const headers = [];
+    if (to.length) headers.push('To: ' + to.join(', '));
+    if (cc.length) headers.push('Cc: ' + cc.join(', '));
+    if (bcc.length) headers.push('Bcc: ' + bcc.join(', '));
+    headers.push('Subject: =?UTF-8?B?' + Buffer.from(subject, 'utf8').toString('base64') + '?=', 'MIME-Version: 1.0', 'Content-Type: multipart/mixed; boundary="' + boundary + '"');
+    let raw = headers.join('\\r\\n') + '\\r\\n\\r\\n--' + boundary + '\\r\\nContent-Type: text/plain; charset=UTF-8\\r\\nContent-Transfer-Encoding: base64\\r\\n\\r\\n' + enc(body);
+    for (const a of attachments) {
+      const bytes = Buffer.from(String(a.data || ''), 'base64');
+      const name = String(a.name || 'fichier').replace(/["\\r\\n]/g, '');
+      raw += '--' + boundary + '\\r\\nContent-Type: ' + String(a.type || 'application/octet-stream').replace(/[\\r\\n]/g, '') + '; name="' + name + '"\\r\\nContent-Disposition: attachment; filename="' + name + '"\\r\\nContent-Transfer-Encoding: base64\\r\\n\\r\\n' + enc(bytes.toString('base64'));
+    }
+    raw += '--' + boundary + '--';
+    return api(GB + '/messages/send', at, { method: 'POST', body: JSON.stringify({ raw: Buffer.from(raw, 'utf8').toString('base64url') }) });
+  }
+  const recipients = list => list.map(address => ({ emailAddress: { address } }));
+  const message = { subject, body: { contentType: 'Text', content: body }, toRecipients: recipients(to), ccRecipients: recipients(cc), bccRecipients: recipients(bcc),
+    attachments: attachments.map(a => ({ '@odata.type': '#microsoft.graph.fileAttachment', name: String(a.name || 'fichier'), contentType: String(a.type || 'application/octet-stream'), contentBytes: String(a.data || '') })) };
+  return api(MB + '/sendMail', at, { method: 'POST', body: JSON.stringify({ message, saveToSentItems: true }) });
 };
 const WELCOME = `Bonjour,
 
