@@ -34,7 +34,7 @@ function connectOther() {
   b.style.maxWidth = '460px'; b.style.width = 'min(460px, calc(100vw - 32px))';
   const field = (label, name, type, placeholder) => {
     const wrap = el('label', 'other-field'), caption = el('span', '', label), input = el('input');
-    input.name = name; input.type = type || 'text'; input.placeholder = placeholder || ''; input.required = true;
+    input.name = name; input.type = type || 'text'; input.placeholder = placeholder || ''; input.required = name === 'email' || name === 'password';
     input.autocomplete = name === 'password' ? 'current-password' : name === 'email' ? 'email' : 'off';
     input.style.cssText = 'display:block;width:100%;box-sizing:border-box;margin:6px 0 12px;padding:12px;border:1px solid #ccd3e4;border-radius:10px;background:#fff;color:#202938;font:inherit';
     wrap.append(caption, input); return { wrap, input };
@@ -52,7 +52,7 @@ function connectOther() {
   const note=el('p','meta','Les serveurs Free, Orange, SFR et La Poste sont configurés automatiquement. Pour un autre fournisseur, demande ses paramètres IMAP/SMTP. Certains fournisseurs exigent un mot de passe d’application ou l’activation d’IMAP.');
   const error=el('div','err'), actions=el('div','tb'), cancel=el('button','act','Annuler'), submit=el('button','pri','Vérifier et connecter');
   cancel.type='button'; submit.type='submit'; cancel.onclick=()=>w.remove();
-  provider.onchange=()=>{manual.hidden=provider.value!=='other';};
+  provider.onchange=()=>{const custom=provider.value==='other';manual.hidden=!custom;[imapHost.input,imapPort.input,smtpHost.input,smtpPort.input].forEach(input=>{input.required=custom;});};
   b.onsubmit=async e=>{
     e.preventDefault(); submit.disabled=true; error.textContent='Vérification de la connexion…';
     const data={provider:provider.value,email:email.input.value,password:password.input.value};
