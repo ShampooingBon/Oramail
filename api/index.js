@@ -77,7 +77,35 @@ module.exports = async (req, res) => {
       if (b.action === 'read') x.unread = !b.value; else x.star = !!b.value; await db.set('o:' + accountUid, l); return json(200, { ok: true }); }
     if (route === 'action') { const a = acc(); await M.act(a.provider, await tok(a), b.id, b.action, b.value); return json(200, { ok: true }); }
     if (route === 'contacts') { const a = acc(); return json(200, { items: await M.contacts(a.provider, await tok(a)) }); }
-    if (route === 'send') { const a = acc(); await M.send(a.provider, await tok(a), b); return json(200, { ok: true }); }
+    if (route === 'upload') {
+      acc();
+      const id = String(b.id || ''), index = Number(b.index), data = String(b.data || '');
+      if (!/^[a-zA-Z0-9_-]{12,80}$/.test(id) || !Number.isInteger(index) || index < 0 || index > 100 || !/^[A-Za-z0-9+/=]+$/.test(data) || data.length > 1800000) throw new Error('Bloc de pièce jointe invalide');
+      await db.setex('oa:upload:' + uid + ':' + id + ':' + index, 1800, data);
+      return json(200, { ok: true });
+    }
+    if (route === 'send') {
+      const a = acc(), at = await tok(a), source = Array.isArray(b.attachments) ? b.attachments : [], used = [];
+      const attachments = [];
+      for (const f of source) {
+        if (!f.uploadId) { attachments.push(f); continue; }
+        const id = String(f.uploadId), count = Number(f.chunks);
+        if (!/^[a-zA-Z0-9_-]{12,80}$/.test(id) || !Number.isInteger(count) || count < 1 || count > 100) throw new Error('Pièce jointe incomplète');
+        const parts = [];
+        for (let i = 0; i < count; i++) {
+          const key = 'oa:upload:' + uid + ':' + id + ':' + i, part = await db.get(key);
+          if (!part) throw new Error('Import incomplet pour ' + (f.name || 'une pièce jointe') + '. Réessaie de la joindre.');
+          parts.push(part); used.push(key);
+        }
+        attachments.push({ name: f.name, type: f.type, data: parts.join('') });
+      }
+      const total = attachments.reduce((n,f)=>n+Buffer.byteLength(String(f.data||''),'base64'),0);
+      const max = a.provider === 'google' ? 18*1024*1024 : 2800000;
+      if (total > max) throw new Error(a.provider === 'google' ? 'Les pièces jointes Gmail dépassent la limite sûre de 18 Mo.' : 'Pour Outlook, les pièces jointes sont limitées à 2,8 Mo par envoi.');
+      await M.send(a.provider, at, { ...b, attachments });
+      if (used.length) await Promise.all(used.map(k=>db.del(k)));
+      return json(200, { ok: true });
+    }
     if (route === 'remove') { acc(); user.accounts = user.accounts.filter(x => x.id !== b.acc); await db.set('u:' + uid, user); return json(200, { ok: true }); }
     if (route === 'logout') { setCookie(res, 'sid', '', 0); return json(200, { ok: true }); }
     return json(404, { error: 'Introuvable' });
