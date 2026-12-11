@@ -30,15 +30,24 @@ exports.refresh = async (p, rt) => { const c = P[p];
   if (!j.access_token) throw new Error('Session expirée : retire puis reconnecte ce compte'); return { at: j.access_token, rt: j.refresh_token }; };
 
 exports.contacts = async (p, at) => {
+  const people = [];
   if (p === 'google') {
-    const j = await api('https://people.googleapis.com/v1/people/me/connections?pageSize=1000&personFields=names,emailAddresses,photos', at);
-    return (j.connections || []).flatMap(x => (x.emailAddresses || []).map(e => ({
+    let token = '';
+    do {
+      const url = 'https://people.googleapis.com/v1/people/me/connections?pageSize=1000&personFields=names,emailAddresses,photos' + (token ? '&pageToken=' + encodeURIComponent(token) : '');
+      const j = await api(url, at);
+      people.push(...(j.connections || [])); token = j.nextPageToken || '';
+    } while (token);
+    return people.flatMap(x => (x.emailAddresses || []).map(e => ({
       name: (x.names || []).find(n => n.metadata && n.metadata.primary)?.displayName || (x.names || [])[0]?.displayName || e.value,
       email: e.value, photo: (x.photos || []).find(z => z.default === false)?.url || ''
     }))).filter(x => x.email).sort((a,b) => a.name.localeCompare(b.name, 'fr'));
   }
-  const j = await api(MB + '/contacts?$top=500&$select=displayName,emailAddresses', at);
-  return (j.value || []).flatMap(x => (x.emailAddresses || []).map(e => ({
+  let url = MB + '/contacts?$top=500&$select=displayName,emailAddresses';
+  do {
+    const j = await api(url, at); people.push(...(j.value || [])); url = j['@odata.nextLink'] || '';
+  } while (url);
+  return people.flatMap(x => (x.emailAddresses || []).map(e => ({
     name: x.displayName || e.address, email: e.address, photo: ''
   }))).filter(x => x.email).sort((a,b) => a.name.localeCompare(b.name, 'fr'));
 };
