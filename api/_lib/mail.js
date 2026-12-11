@@ -109,9 +109,9 @@ exports.send = async (p, at, data) => {
     for (const a of attachments) {
       const bytes = Buffer.from(String(a.data || ''), 'base64');
       const name = String(a.name || 'fichier').replace(/["\\r\\n]/g, '');
-      raw += '--' + boundary + '\\r\\nContent-Type: ' + String(a.type || 'application/octet-stream').replace(/[\\r\\n]/g, '') + '; name="' + name + '"\\r\\nContent-Disposition: attachment; filename="' + name + '"\\r\\nContent-Transfer-Encoding: base64\\r\\n\\r\\n' + enc(bytes.toString('base64'));
+      raw += '\\r\\n--' + boundary + '\\r\\nContent-Type: ' + String(a.type || 'application/octet-stream').replace(/[\\r\\n]/g, '') + '; name="' + name + '"\\r\\nContent-Disposition: attachment; filename="' + name + '"\\r\\nContent-Transfer-Encoding: base64\\r\\n\\r\\n' + String(a.data || '').replace(/.{1,76}/g, 'raw += '--' + boundary + '\\r\\nContent-Type: ' + String(a.type || 'application/octet-stream').replace(/[\\r\\n]/g, '') + '; name="' + name + '"\\r\\nContent-Disposition: attachment; filename="' + name + '"\\r\\nContent-Transfer-Encoding: base64\\r\\n\\r\\n' + enc(bytes.toString('base64'));\\r\\n');
     }
-    raw += '--' + boundary + '--';
+    raw += '\\r\\n--' + boundary + '--\\r\\n';
     return api(GB + '/messages/send', at, { method: 'POST', body: JSON.stringify({ raw: Buffer.from(raw, 'utf8').toString('base64url') }) });
   }
   const recipients = list => list.map(address => ({ emailAddress: { address } }));
