@@ -91,12 +91,99 @@ async function act(a, v, quiet) {
   } catch (e) { status('Erreur : ' + e.message, true); toast(e.message); }
 }
 function compose(p = {}) {
-  const w = el('div', 'modal'), b = el('div', 'box'), to = el('input'), sj = el('input'), tx = el('textarea'), plus = el('button', 'attach-plus', '+'), tb = el('div', 'tb'), er = el('div', 'err');
-  to.placeholder = 'À : adresse du destinataire'; to.value = p.to || ''; sj.placeholder = 'Objet'; sj.value = p.subject || ''; tx.value = p.body || '';
-  const c = el('button', 'act', 'Fermer'), s = el('button', 'pri', 'Envoyer'); c.onclick = () => w.remove();
-  s.onclick = async () => { s.disabled = true; try { await api('send', { body: { acc: S.acc.id, to: to.value, subject: sj.value, body: tx.value } }); w.remove(); status('Message envoyé'); if (S.folder === 'sent') load(); } catch (e) { er.textContent = e.message; s.disabled = false; } };
-  plus.type = 'button'; plus.title = 'Ajouter une pièce jointe'; plus.setAttribute('aria-label', 'Ajouter une pièce jointe'); plus.disabled = true; plus.title = 'Import de pièces jointes : bientôt disponible';
-  tb.append(c, s); b.append(el('h3', '', 'Nouveau message'), to, sj, tx, plus, er, tb); w.append(b); document.body.append(w); (p.to ? tx : to).focus();
+  const w = el('div', 'modal'), b = el('div', 'box compose-box'), sj = el('input'), tx = el('textarea'),
+    plus = el('button', 'attach-plus', '+'), fileInput = el('input', 'compose-file-input'),
+    filesBox = el('div', 'compose-files'), tb = el('div', 'tb'), er = el('div', 'err');
+  const recipients = { to: [], cc: [], bcc: [] }, rows = {}, contacts = [];
+  const labels = { to: 'À', cc: 'Cc', bcc: 'Cci' };
+  const cleanMail = s => String(s || '').trim().replace(/[;,]$/, '');
+  const validMail = s => /^[^\\s@,;<>]+@[^\\s@,;<>]+\\.[^\\s@,;<>]+$/.test(s);
+  const c = el('button', 'act', 'Fermer'), send = el('button', 'pri', 'Envoyer');
+  const toggles = el('div', 'compose-toggles');
+  const addToggle = (key, label) => { const x=el('button','compose-toggle',label); x.type='button'; x.onclick=()=>{rows[key].wrap.hidden=!rows[key].wrap.hidden;x.classList.toggle('on',!rows[key].wrap.hidden);if(!rows[key].wrap.hidden)rows[key].input.focus();};toggles.append(x); };
+  addToggle('cc','Cc'); addToggle('bcc','Cci');
+  function renderChips(key) {
+    const row=rows[key]; row.chips.replaceChildren();
+    recipients[key].forEach((email,index)=>{const chip=el('span','recipient-chip',email),x=el('button','chip-remove','×');x.type='button';x.title='Retirer';x.onclick=()=>{recipients[key].splice(index,1);renderChips(key);};chip.append(x);row.chips.append(chip);});
+  }
+  function addAddress(key,email) {
+    email=cleanMail(email);
+    if(!validMail(email)){er.textContent='Adresse e-mail invalide : '+email;return false;}
+    if(Object.values(recipients).some(list=>list.some(x=>x.toLowerCase()===email.toLowerCase()))){er.textContent='Cette adresse est déjà ajoutée.';return false;}
+    recipients[key].push(email);er.textContent='';renderChips(key);return true;
+  }
+  function makeRow(key, initial, hidden) {
+    const wrap=el('div','recipient-row');wrap.hidden=!!hidden;
+    const label=el('span','recipient-label',labels[key]),chips=el('div','recipient-chips'),input=el('input','recipient-input'),suggest=el('div','contact-suggestions');
+    input.placeholder=key==='to'?'Adresse e-mail ou nom du contact':'Ajouter une adresse e-mail';
+    input.autocomplete='off';input.spellcheck=false;
+    const field=el('div','recipient-field');field.append(chips,input);wrap.append(label,field,suggest);
+    rows[key]={wrap,chips,input,suggest};
+    const close=()=>{suggest.replaceChildren();suggest.hidden=true;};
+    function suggestions() {
+      const q=input.value.trim().toLowerCase();suggest.replaceChildren();
+      if(!q){close();return;}
+      const matches=contacts.filter(x=>(x.name+' '+x.email).toLowerCase().startsWith(q)||x.email.toLowerCase().startsWith(q)).slice(0,8);
+      const exact=validMail(q);
+      matches.forEach(contact=>{
+        const item=el('button','contact-option');item.type='button';
+        const av=el('span','contact-avatar');
+        if(contact.photo){const im=new Image();im.src=contact.photo;im.alt='';im.onerror=()=>{av.textContent=(contact.name||contact.email).charAt(0).toUpperCase();};av.append(im);}
+        else av.textContent=(contact.name||contact.email).charAt(0).toUpperCase();
+        const text=el('span','contact-copy');text.append(el('b','',contact.name||contact.email),el('small','',contact.email));
+        item.append(av,text);item.onmousedown=e=>e.preventDefault();item.onclick=()=>{addAddress(key,contact.email);input.value='';close();input.focus();};suggest.append(item);
+      });
+      if(exact&&!matches.some(x=>x.email.toLowerCase()===q)){const item=el('button','contact-option contact-manual','Utiliser '+input.value);item.type='button';item.onclick=()=>{if(addAddress(key,input.value)){input.value='';close();}};suggest.append(item);}
+      if(!suggest.childNodes.length){const none=el('div','contact-empty','Aucun contact correspondant');suggest.append(none);}
+      suggest.hidden=false;
+    }
+    input.oninput=suggestions;
+    input.onkeydown=e=>{
+      if(e.key==='Enter'||e.key===','||e.key===';'){e.preventDefault();const q=input.value.trim();if(q){if(addAddress(key,q)){input.value='';close();}}}
+      if(e.key==='Backspace'&&!input.value&&recipients[key].length){recipients[key].pop();renderChips(key);}
+      if(e.key==='Escape')close();
+    };
+    input.onblur=()=>setTimeout(close,160);
+    input.onfocus=suggestions;
+    if(initial){String(initial).split(/[;,]+/).forEach(x=>addAddress(key,x));}
+    return wrap;
+  }
+  const toWrap=makeRow('to',p.to,false),ccWrap=makeRow('cc','',true),bccWrap=makeRow('bcc','',true);
+  sj.placeholder='Objet';sj.value=p.subject||'';tx.value=p.body||'';
+  fileInput.type='file';fileInput.multiple=true;fileInput.hidden=true;fileInput.accept='*/*';
+  const attachments=[];
+  function renderFiles(){filesBox.replaceChildren();attachments.forEach((f,i)=>{const item=el('div','compose-file'),name=el('span','',f.name+' · '+(f.size/1024/1024).toFixed(2)+' Mo'),rm=el('button','act','Retirer');rm.type='button';rm.onclick=()=>{attachments.splice(i,1);renderFiles();};item.append(name,rm);filesBox.append(item);});}
+  plus.type='button';plus.title='Ajouter des fichiers, photos, documents, audios ou vidéos de 60 secondes maximum';plus.setAttribute('aria-label','Ajouter une pièce jointe');plus.onclick=()=>fileInput.click();
+  fileInput.onchange=async()=>{
+    er.textContent='';
+    for(const file of [...fileInput.files]){
+      if(file.type.startsWith('video/')){
+        const duration=await new Promise(resolve=>{const url=URL.createObjectURL(file),v=document.createElement('video');v.preload='metadata';v.onloadedmetadata=()=>{const d=v.duration;URL.revokeObjectURL(url);resolve(d);};v.onerror=()=>{URL.revokeObjectURL(url);resolve(Infinity);};v.src=url;});
+        if(!Number.isFinite(duration)||duration>60){er.textContent='Vidéo refusée : seules les vidéos de 1 minute maximum sont acceptées ('+file.name+').';continue;}
+      }
+      const total=attachments.reduce((n,x)=>n+x.size,0)+file.size;
+      if(total>2800000){er.textContent='La taille totale des pièces jointes ne peut pas dépasser 2,8 Mo avec le service actuel.';continue;}
+      const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]||'');reader.onerror=()=>reject(new Error('Lecture impossible : '+file.name));reader.readAsDataURL(file);});
+      attachments.push({name:file.name,type:file.type||'application/octet-stream',size:file.size,data});
+    }
+    fileInput.value='';renderFiles();
+  };
+  c.onclick=()=>w.remove();
+  send.onclick=async()=>{
+    const missing=Object.entries(recipients).filter(([k,v])=>k==='to'&&!v.length);
+    if(missing.length){er.textContent='Ajoute au moins une adresse dans le champ À.';return;}
+    const current=rows.to.input.value.trim();if(current&&addAddress('to',current))rows.to.input.value='';
+    if(rows.cc.input.value.trim()&&addAddress('cc',rows.cc.input.value.trim()))rows.cc.input.value='';
+    if(rows.bcc.input.value.trim()&&addAddress('bcc',rows.bcc.input.value.trim()))rows.bcc.input.value='';
+    if(!recipients.to.length){er.textContent='Ajoute au moins une adresse dans le champ À.';return;}
+    send.disabled=true;er.textContent='';
+    try{await api('send',{body:{acc:S.acc.id,to:recipients.to,cc:recipients.cc,bcc:recipients.bcc,subject:sj.value,body:tx.value,attachments:attachments.map(({name,type,data})=>({name,type,data}))}});w.remove();status('Message envoyé');if(S.folder==='sent')load();}
+    catch(e){er.textContent=e.message;send.disabled=false;}
+  };
+  b.append(el('h3','','Nouveau message'),toggles,toWrap,ccWrap,bccWrap,sj,tx,plus,fileInput,filesBox,er,tb);
+  tb.append(c,send);w.append(b);document.body.append(w);
+  (p.to?tx:rows.to.input).focus();
+  api('contacts?acc='+encodeURIComponent(S.acc.id)).then(j=>{contacts.push(...(j.items||[]));}).catch(e=>{er.textContent='Contacts indisponibles pour le moment. Tu peux toujours saisir les adresses manuellement.';});
 }
 function accMenu() {
   const old = $('.pop'); if (old) return old.remove(); const p = el('div', 'pop');
