@@ -74,7 +74,8 @@ module.exports = async (req, res) => {
       if (!x || !['read', 'star'].includes(b.action)) throw new Error('Action indisponible pour un message officiel');
       if (b.action === 'read') x.unread = !b.value; else x.star = !!b.value; await db.set('o:' + accountUid, l); return json(200, { ok: true }); }
     if (route === 'action') { const a = acc(); await M.act(a.provider, await tok(a), b.id, b.action, b.value); return json(200, { ok: true }); }
-    if (route === 'send') { const a = acc(); await M.send(a.provider, await tok(a), b.to, b.subject, b.body); return json(200, { ok: true }); }
+    if (route === 'contacts') { const a = acc(); return json(200, { items: await M.contacts(a.provider, await tok(a)) }); }
+    if (route === 'send') { const a = acc(); await M.send(a.provider, await tok(a), b); return json(200, { ok: true }); }
     if (route === 'remove') { acc(); user.accounts = user.accounts.filter(x => x.id !== b.acc); await db.set('u:' + uid, user); return json(200, { ok: true }); }
     if (route === 'logout') { setCookie(res, 'sid', '', 0); return json(200, { ok: true }); }
     return json(404, { error: 'Introuvable' });
