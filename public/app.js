@@ -102,7 +102,7 @@ function compose(p = {}) {
   const recipients = { to: [], cc: [], bcc: [] }, rows = {}, contacts = [];
   const labels = { to: 'À', cc: 'Cc', bcc: 'Cci' };
   const cleanMail = s => String(s || '').trim().replace(/[;,]$/, '');
-  const validMail = s => /^[^\\s@,;<>]+@[^\\s@,;<>]+\\.[^\\s@,;<>]+$/.test(s);
+  const validMail = s => /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(s);
   const c = el('button', 'act', 'Fermer'), send = el('button', 'pri', 'Envoyer');
   const toggles = el('div', 'compose-toggles');
   const addToggle = (key, label) => { const x=el('button','compose-toggle',label); x.type='button'; x.onclick=()=>{rows[key].wrap.hidden=!rows[key].wrap.hidden;x.classList.toggle('on',!rows[key].wrap.hidden);if(!rows[key].wrap.hidden)rows[key].input.focus();};toggles.append(x); };
