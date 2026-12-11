@@ -92,24 +92,21 @@ exports.act = async (p, at, id, action, v) => {
 };
 exports.send = async (p, at, data) => {
   const clean = v => [...new Set((Array.isArray(v) ? v : String(v || '').split(/[;,]+/)).map(x => String(x).trim()).filter(Boolean))];
-  const to = clean(data.to), cc = clean(data.cc), bcc = clean(data.bcc);
-  const all = [...to, ...cc, ...bcc];
+  const to = clean(data.to), cc = clean(data.cc), bcc = clean(data.bcc), all = [...to, ...cc, ...bcc];
   if (!to.length || all.some(x => !/^[^\\s@,;<>]+@[^\\s@,;<>]+\\.[^\\s@,;<>]+$/.test(x))) throw new Error('Vérifie les adresses : au moins un destinataire À est obligatoire.');
   const subject = String(data.subject || '').replace(/[\\r\\n]/g, ' ');
   const body = String(data.body || ''), attachments = Array.isArray(data.attachments) ? data.attachments : [];
   if (p === 'google') {
-    const enc = s => Buffer.from(String(s), 'utf8').toString('base64').replace(/.{1,76}/g, '$&\\r\\n');
-    const boundary = 'oramail_' + require('crypto').randomBytes(12).toString('hex');
-    const headers = [];
+    const wrap64 = value => (String(value).match(/.{1,76}/g) || ['']).join('\\r\\n');
+    const boundary = 'oramail_' + require('crypto').randomBytes(12).toString('hex'), headers = [];
     if (to.length) headers.push('To: ' + to.join(', '));
     if (cc.length) headers.push('Cc: ' + cc.join(', '));
     if (bcc.length) headers.push('Bcc: ' + bcc.join(', '));
     headers.push('Subject: =?UTF-8?B?' + Buffer.from(subject, 'utf8').toString('base64') + '?=', 'MIME-Version: 1.0', 'Content-Type: multipart/mixed; boundary="' + boundary + '"');
-    let raw = headers.join('\\r\\n') + '\\r\\n\\r\\n--' + boundary + '\\r\\nContent-Type: text/plain; charset=UTF-8\\r\\nContent-Transfer-Encoding: base64\\r\\n\\r\\n' + enc(body);
+    let raw = headers.join('\\r\\n') + '\\r\\n\\r\\n--' + boundary + '\\r\\nContent-Type: text/plain; charset=UTF-8\\r\\nContent-Transfer-Encoding: base64\\r\\n\\r\\n' + wrap64(Buffer.from(body, 'utf8').toString('base64'));
     for (const a of attachments) {
-      const bytes = Buffer.from(String(a.data || ''), 'base64');
       const name = String(a.name || 'fichier').replace(/["\\r\\n]/g, '');
-      raw += '\\r\\n--' + boundary + '\\r\\nContent-Type: ' + String(a.type || 'application/octet-stream').replace(/[\\r\\n]/g, '') + '; name="' + name + '"\\r\\nContent-Disposition: attachment; filename="' + name + '"\\r\\nContent-Transfer-Encoding: base64\\r\\n\\r\\n' + String(a.data || '').replace(/.{1,76}/g, 'raw += '--' + boundary + '\\r\\nContent-Type: ' + String(a.type || 'application/octet-stream').replace(/[\\r\\n]/g, '') + '; name="' + name + '"\\r\\nContent-Disposition: attachment; filename="' + name + '"\\r\\nContent-Transfer-Encoding: base64\\r\\n\\r\\n' + enc(bytes.toString('base64'));\\r\\n');
+      raw += '\\r\\n--' + boundary + '\\r\\nContent-Type: ' + String(a.type || 'application/octet-stream').replace(/[\\r\\n]/g, '') + '; name="' + name + '"\\r\\nContent-Disposition: attachment; filename="' + name + '"\\r\\nContent-Transfer-Encoding: base64\\r\\n\\r\\n' + wrap64(a.data || '');
     }
     raw += '\\r\\n--' + boundary + '--\\r\\n';
     return api(GB + '/messages/send', at, { method: 'POST', body: JSON.stringify({ raw: Buffer.from(raw, 'utf8').toString('base64url') }) });
