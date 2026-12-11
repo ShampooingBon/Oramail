@@ -102,7 +102,7 @@ exports.act = async (p, at, id, action, v) => {
 exports.send = async (p, at, data) => {
   const clean = v => [...new Set((Array.isArray(v) ? v : String(v || '').split(/[;,]+/)).map(x => String(x).trim()).filter(Boolean))];
   const to = clean(data.to), cc = clean(data.cc), bcc = clean(data.bcc), all = [...to, ...cc, ...bcc];
-  if (!to.length || all.some(x => !/^[^\\s@,;<>]+@[^\\s@,;<>]+\\.[^\\s@,;<>]+$/.test(x))) throw new Error('Vérifie les adresses : au moins un destinataire À est obligatoire.');
+  if (!to.length || all.some(x => !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(x))) throw new Error('Vérifie les adresses : au moins un destinataire À est obligatoire.');
   const subject = String(data.subject || '').replace(/[\\r\\n]/g, ' ');
   const body = String(data.body || ''), attachments = Array.isArray(data.attachments) ? data.attachments : [];
   if (p === 'google') {
