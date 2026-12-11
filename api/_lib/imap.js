@@ -46,7 +46,7 @@ function config(input) {
 }
 async function connect(c) {
   const host = await safeHost(c.imapHost);
-  const client = new ImapFlow({ host, port: c.imapPort, secure: c.imapPort === 993,
+  const client = new ImapFlow({ host, port: c.imapPort, secure: c.imapPort === 993, doSTARTTLS: c.imapPort === 143,
     auth: { user: c.email, pass: c.password }, logger: false, tls: { rejectUnauthorized: true }, socketTimeout: 20000 });
   await client.connect();
   return client;
@@ -92,7 +92,7 @@ async function parsedMessage(client, uid) {
 async function folderNames(client) {
   const boxes = await client.list();
   const byUse = {};
-  for (const b of boxes) for (const use of b.specialUse || []) byUse[use] = b.path;
+  for (const b of boxes) { const uses = Array.isArray(b.specialUse) ? b.specialUse : (b.specialUse ? [b.specialUse] : []); for (const use of uses) byUse[use] = b.path; }
   const find = (terms, fallback) => boxes.find(b => terms.some(t => (b.path || '').toLowerCase().includes(t)))?.path || fallback;
   return { inbox: byUse['\\Inbox'] || 'INBOX', drafts: byUse['\\Drafts'] || find(['draft'], 'Drafts'),
     sent: byUse['\\Sent'] || find(['sent'], 'Sent'), trash: byUse['\\Trash'] || find(['trash', 'deleted'], 'Trash'),
