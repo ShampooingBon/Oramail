@@ -160,14 +160,14 @@ function compose(p = {}) {
   plus.type='button';plus.title='Ajouter des fichiers, photos, documents, audios ou vidéos de 60 secondes maximum';plus.setAttribute('aria-label','Ajouter une pièce jointe');plus.onclick=()=>fileInput.click();
   fileInput.onchange=async()=>{
     er.textContent='';uploading=true;send.disabled=true;
-    const max=S.acc.provider==='google'?18*1024*1024:2800000;
+    const max=18*1024*1024;
     for(const file of [...fileInput.files]){
       if(file.type.startsWith('video/')){
         const duration=await new Promise(resolve=>{const url=URL.createObjectURL(file),v=document.createElement('video');v.preload='metadata';v.onloadedmetadata=()=>{const d=v.duration;URL.revokeObjectURL(url);resolve(d);};v.onerror=()=>{URL.revokeObjectURL(url);resolve(Infinity);};v.src=url;});
         if(!Number.isFinite(duration)||duration>60){er.textContent='Vidéo refusée : seules les vidéos de 1 minute maximum sont acceptées ('+file.name+').';continue;}
       }
       const total=attachments.reduce((n,x)=>n+x.size,0)+file.size;
-      if(total>max){er.textContent=S.acc.provider==='google'?'La taille totale des pièces jointes Gmail ne peut pas dépasser 18 Mo.':'Pour Outlook, la taille totale des pièces jointes ne peut pas dépasser 2,8 Mo.';continue;}
+      if(total>max){er.textContent='La taille totale des pièces jointes ne peut pas dépasser 18 Mo par envoi.';continue;}
       try{
         const id=(crypto.randomUUID?crypto.randomUUID():('oramail'+Date.now()+Math.random().toString(36).slice(2))).replace(/[^a-zA-Z0-9_-]/g,'');
         const chunkSize=900*1024,chunks=Math.ceil(file.size/chunkSize);
