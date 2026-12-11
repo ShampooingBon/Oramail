@@ -91,11 +91,12 @@ async function act(a, v, quiet) {
   } catch (e) { status('Erreur : ' + e.message, true); toast(e.message); }
 }
 function compose(p = {}) {
-  const w = el('div', 'modal'), b = el('div', 'box'), to = el('input'), sj = el('input'), tx = el('textarea'), tb = el('div', 'tb'), er = el('div', 'err');
+  const w = el('div', 'modal'), b = el('div', 'box'), to = el('input'), sj = el('input'), tx = el('textarea'), plus = el('button', 'attach-plus', '+'), tb = el('div', 'tb'), er = el('div', 'err');
   to.placeholder = 'À : adresse du destinataire'; to.value = p.to || ''; sj.placeholder = 'Objet'; sj.value = p.subject || ''; tx.value = p.body || '';
   const c = el('button', 'act', 'Fermer'), s = el('button', 'pri', 'Envoyer'); c.onclick = () => w.remove();
   s.onclick = async () => { s.disabled = true; try { await api('send', { body: { acc: S.acc.id, to: to.value, subject: sj.value, body: tx.value } }); w.remove(); status('Message envoyé'); if (S.folder === 'sent') load(); } catch (e) { er.textContent = e.message; s.disabled = false; } };
-  tb.append(c, s); b.append(el('h3', '', 'Nouveau message'), to, sj, tx, er, tb); w.append(b); document.body.append(w); (p.to ? tx : to).focus();
+  plus.type = 'button'; plus.title = 'Ajouter une pièce jointe'; plus.setAttribute('aria-label', 'Ajouter une pièce jointe'); plus.disabled = true; plus.title = 'Import de pièces jointes : bientôt disponible';
+  tb.append(c, s); b.append(el('h3', '', 'Nouveau message'), to, sj, tx, plus, er, tb); w.append(b); document.body.append(w); (p.to ? tx : to).focus();
 }
 function accMenu() {
   const old = $('.pop'); if (old) return old.remove(); const p = el('div', 'pop');
