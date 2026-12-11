@@ -170,8 +170,6 @@ function compose(p = {}) {
   };
   c.onclick=()=>w.remove();
   send.onclick=async()=>{
-    const missing=Object.entries(recipients).filter(([k,v])=>k==='to'&&!v.length);
-    if(missing.length){er.textContent='Ajoute au moins une adresse dans le champ À.';return;}
     const current=rows.to.input.value.trim();if(current&&addAddress('to',current))rows.to.input.value='';
     if(rows.cc.input.value.trim()&&addAddress('cc',rows.cc.input.value.trim()))rows.cc.input.value='';
     if(rows.bcc.input.value.trim()&&addAddress('bcc',rows.bcc.input.value.trim()))rows.bcc.input.value='';
