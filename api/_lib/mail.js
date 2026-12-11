@@ -121,9 +121,28 @@ exports.send = async (p, at, data) => {
     return api(GB + '/messages/send', at, { method: 'POST', body: JSON.stringify({ raw: Buffer.from(raw, 'utf8').toString('base64url') }) });
   }
   const recipients = list => list.map(address => ({ emailAddress: { address } }));
-  const message = { subject, body: { contentType: 'Text', content: body }, toRecipients: recipients(to), ccRecipients: recipients(cc), bccRecipients: recipients(bcc),
-    attachments: attachments.map(a => ({ '@odata.type': '#microsoft.graph.fileAttachment', name: String(a.name || 'fichier'), contentType: String(a.type || 'application/octet-stream'), contentBytes: String(a.data || '') })) };
-  return api(MB + '/sendMail', at, { method: 'POST', body: JSON.stringify({ message, saveToSentItems: true }) });
+  const message = { subject, body: { contentType: 'Text', content: body }, toRecipients: recipients(to), ccRecipients: recipients(cc), bccRecipients: recipients(bcc) };
+  if (!attachments.length) return api(MB + '/sendMail', at, { method: 'POST', body: JSON.stringify({ message, saveToSentItems: true }) });
+  const draft = await api(MB + '/messages', at, { method: 'POST', body: JSON.stringify(message) });
+  for (const a of attachments) {
+    const bytes = Buffer.from(String(a.data || ''), 'base64'), name = String(a.name || 'fichier');
+    if (bytes.length <= 3 * 1024 * 1024) {
+      await api(MB + '/messages/' + encodeURIComponent(draft.id) + '/attachments', at, { method: 'POST',
+        body: JSON.stringify({ '@odata.type': '#microsoft.graph.fileAttachment', name, contentType: String(a.type || 'application/octet-stream'), contentBytes: bytes.toString('base64') }) });
+    } else {
+      const session = await api(MB + '/messages/' + encodeURIComponent(draft.id) + '/attachments/createUploadSession', at, { method: 'POST',
+        body: JSON.stringify({ AttachmentItem: { attachmentType: 'file', name, size: bytes.length, contentType: String(a.type || 'application/octet-stream') } }) });
+      const chunkSize = 10 * 320 * 1024;
+      for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+        const part = bytes.subarray(offset, Math.min(offset + chunkSize, bytes.length)), last = offset + part.length - 1;
+        const r = await fetch(session.uploadUrl, { method: 'PUT', headers: { 'Content-Length': String(part.length), 'Content-Range': 'bytes ' + offset + '-' + last + '/' + bytes.length }, body: part });
+        if (!r.ok) throw new Error('Échec du transfert de la pièce jointe Outlook (' + r.status + ')');
+      }
+    }
+  }
+  const sent = await fetch(MB + '/messages/' + encodeURIComponent(draft.id) + '/send', { method: 'POST', headers: { Authorization: 'Bearer ' + at } });
+  if (!sent.ok) throw new Error('Outlook n’a pas pu envoyer le message (' + sent.status + ') ' + (await sent.text()).slice(0,160));
+  return { ok: true };
 };
 const WELCOME = `Bonjour,
 
