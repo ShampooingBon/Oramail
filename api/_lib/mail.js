@@ -48,7 +48,7 @@ const strip = h => (h || '').replace(/<(script|style)[\s\S]*?<\/\1>/gi, '').repl
 const b64u = s => Buffer.from(s || '', 'base64url').toString('utf8');
 const walk = (p, o) => { const d = p.body && p.body.data;
   if (p.mimeType === 'text/plain' && d && !o.t) o.t = b64u(d); else if (p.mimeType === 'text/html' && d && !o.h) o.h = b64u(d);
-  if (p.filename && p.body && p.body.attachmentId) o.a.push({ id: p.body.attachmentId, name: p.filename, size: p.body.size });
+  if (p.filename && p.body && p.body.attachmentId) { const h=(p.headers||[]).find(x=>x.name.toLowerCase()==='content-id'); o.a.push({ id:p.body.attachmentId,name:p.filename,size:p.body.size,contentId:h?h.value.replace(/[<>]/g,''):'',type:p.mimeType||'application/octet-stream',inline:!!h }); }
   (p.parts || []).forEach(x => walk(x, o)); return o; };
 const who = f => { const m = /^"?([^"<]*?)"?\s*<([^>]+)>$/.exec((f || '').trim()); return m ? [m[1].trim() || m[2], m[2]] : [f, f]; };
 const gMap = d => { const H = {}; (d.payload.headers || []).forEach(h => H[h.name.toLowerCase()] = h.value);
@@ -67,13 +67,13 @@ exports.list = async (p, at, folder, page) => {
   }
   const skip = +page || 0, star = folder === 'starred';
   const u = `${star ? MB + '/messages' : MB + '/mailFolders/' + WK[folder] + '/messages'}?$top=20&$skip=${skip}` +
-    '&$select=id,subject,from,body,bodyPreview,receivedDateTime,isRead,flag,conversationId&$expand=attachments($select=id,name,size)' +
+    '&$select=id,subject,from,body,bodyPreview,receivedDateTime,isRead,flag,conversationId&$expand=attachments($select=id,name,size,contentType,isInline,contentId)' +
     (star ? '&$filter=' + encodeURIComponent("flag/flagStatus eq 'flagged'") : '&$orderby=receivedDateTime%20desc');
-  const j = await api(u, at, { headers: { Prefer: 'outlook.body-content-type="text"' } }), v = j.value || [];
+  const j = await api(u, at, { headers: { Prefer: 'outlook.body-content-type="html"' } }), v = j.value || [];
   return { items: v.map(e => { const f = (e.from || {}).emailAddress || {};
     return { id: e.id, sender: f.name || f.address || 'Inconnu', addr: f.address || '', subject: e.subject || '(Sans objet)', preview: e.bodyPreview || '',
-      body: (e.body || {}).content || '', ts: e.receivedDateTime, unread: !e.isRead, star: (e.flag || {}).flagStatus === 'flagged', thread: e.conversationId,
-      attachments: (e.attachments || []).map(a => ({ id: a.id, name: a.name, size: a.size })) }; }), next: v.length === 20 ? String(skip + 20) : null };
+      body: (e.body || {}).contentType === 'html' ? strip((e.body || {}).content) : (e.body || {}).content || '', html: (e.body || {}).contentType === 'html' ? (e.body || {}).content : '', ts: e.receivedDateTime, unread: !e.isRead, star: (e.flag || {}).flagStatus === 'flagged', thread: e.conversationId,
+      attachments: (e.attachments || []).map(a => ({ id:a.id,name:a.name,size:a.size,type:a.contentType||'application/octet-stream',contentId:a.contentId||'',inline:!!a.isInline })) }; }), next: v.length === 20 ? String(skip + 20) : null };
 };
 exports.attachment = async (p, at, id, aid) => p === 'google'
   ? Buffer.from((await api(`${GB}/messages/${encodeURIComponent(id)}/attachments/${encodeURIComponent(aid)}`, at)).data, 'base64url')
