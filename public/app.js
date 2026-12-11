@@ -155,30 +155,41 @@ function compose(p = {}) {
   const toWrap=makeRow('to',p.to,false),ccWrap=makeRow('cc','',true),bccWrap=makeRow('bcc','',true);
   sj.placeholder='Objet';sj.value=p.subject||'';tx.value=p.body||'';
   fileInput.type='file';fileInput.multiple=true;fileInput.hidden=true;fileInput.accept='*/*';
-  const attachments=[];
+  const attachments=[];let uploading=false;
   function renderFiles(){filesBox.replaceChildren();attachments.forEach((f,i)=>{const item=el('div','compose-file'),name=el('span','',f.name+' · '+(f.size/1024/1024).toFixed(2)+' Mo'),rm=el('button','act','Retirer');rm.type='button';rm.onclick=()=>{attachments.splice(i,1);renderFiles();};item.append(name,rm);filesBox.append(item);});}
   plus.type='button';plus.title='Ajouter des fichiers, photos, documents, audios ou vidéos de 60 secondes maximum';plus.setAttribute('aria-label','Ajouter une pièce jointe');plus.onclick=()=>fileInput.click();
   fileInput.onchange=async()=>{
-    er.textContent='';
+    er.textContent='';uploading=true;send.disabled=true;
+    const max=S.acc.provider==='google'?18*1024*1024:2800000;
     for(const file of [...fileInput.files]){
       if(file.type.startsWith('video/')){
         const duration=await new Promise(resolve=>{const url=URL.createObjectURL(file),v=document.createElement('video');v.preload='metadata';v.onloadedmetadata=()=>{const d=v.duration;URL.revokeObjectURL(url);resolve(d);};v.onerror=()=>{URL.revokeObjectURL(url);resolve(Infinity);};v.src=url;});
         if(!Number.isFinite(duration)||duration>60){er.textContent='Vidéo refusée : seules les vidéos de 1 minute maximum sont acceptées ('+file.name+').';continue;}
       }
       const total=attachments.reduce((n,x)=>n+x.size,0)+file.size;
-      if(total>2800000){er.textContent='La taille totale des pièces jointes ne peut pas dépasser 2,8 Mo avec le service actuel.';continue;}
-      const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]||'');reader.onerror=()=>reject(new Error('Lecture impossible : '+file.name));reader.readAsDataURL(file);});
-      attachments.push({name:file.name,type:file.type||'application/octet-stream',size:file.size,data});
+      if(total>max){er.textContent=S.acc.provider==='google'?'La taille totale des pièces jointes Gmail ne peut pas dépasser 18 Mo.':'Pour Outlook, la taille totale des pièces jointes ne peut pas dépasser 2,8 Mo.';continue;}
+      try{
+        const id=(crypto.randomUUID?crypto.randomUUID():('oramail'+Date.now()+Math.random().toString(36).slice(2))).replace(/[^a-zA-Z0-9_-]/g,'');
+        const chunkSize=900*1024,chunks=Math.ceil(file.size/chunkSize);
+        for(let index=0;index<chunks;index++){
+          const blob=file.slice(index*chunkSize,Math.min(file.size,(index+1)*chunkSize));
+          const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]||'');reader.onerror=()=>reject(new Error('Lecture impossible : '+file.name));reader.readAsDataURL(blob);});
+          await api('upload',{body:{acc:S.acc.id,id,index,data}});
+        }
+        attachments.push({name:file.name,type:file.type||'application/octet-stream',size:file.size,uploadId:id,chunks});
+        renderFiles();
+      }catch(e){er.textContent='Import impossible pour '+file.name+' : '+e.message;}
     }
-    fileInput.value='';renderFiles();
+    fileInput.value='';uploading=false;send.disabled=false;renderFiles();
   };
   c.onclick=()=>w.remove();
   send.onclick=async()=>{
+    if(uploading){er.textContent='Attends la fin de l’import des pièces jointes.';return;}
     const pending=[['to',rows.to.input],['cc',rows.cc.input],['bcc',rows.bcc.input]];
     for(const [key,input] of pending){const value=input.value.trim();if(value){if(!addAddress(key,value))return;input.value='';}}
     if(!recipients.to.length){er.textContent='Ajoute au moins une adresse dans le champ À.';return;}
     send.disabled=true;er.textContent='';
-    try{await api('send',{body:{acc:S.acc.id,to:recipients.to,cc:recipients.cc,bcc:recipients.bcc,subject:sj.value,body:tx.value,attachments:attachments.map(({name,type,data})=>({name,type,data}))}});w.remove();status('Message envoyé');if(S.folder==='sent')load();}
+    try{await api('send',{body:{acc:S.acc.id,to:recipients.to,cc:recipients.cc,bcc:recipients.bcc,subject:sj.value,body:tx.value,attachments:attachments.map(({name,type,uploadId,chunks})=>({name,type,uploadId,chunks}))}});w.remove();status('Message envoyé');if(S.folder==='sent')load();}
     catch(e){er.textContent=e.message;send.disabled=false;}
   };
   b.append(el('h3','','Nouveau message'),toggles,toWrap,ccWrap,bccWrap,sj,tx,plus,fileInput,filesBox,er,tb);
