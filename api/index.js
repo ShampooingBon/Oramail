@@ -91,12 +91,10 @@ module.exports = async (req, res) => {
         if (!f.uploadId) { attachments.push(f); continue; }
         const id = String(f.uploadId), count = Number(f.chunks);
         if (!/^[a-zA-Z0-9_-]{12,80}$/.test(id) || !Number.isInteger(count) || count < 1 || count > 100) throw new Error('Pièce jointe incomplète');
-        const parts = [];
-        for (let i = 0; i < count; i++) {
-          const key = 'oa:upload:' + uid + ':' + id + ':' + i, part = await db.get(key);
-          if (!part) throw new Error('Import incomplet pour ' + (f.name || 'une pièce jointe') + '. Réessaie de la joindre.');
-          parts.push(part); used.push(key);
-        }
+        const keys = Array.from({ length: count }, (_, i) => 'oa:upload:' + uid + ':' + id + ':' + i);
+        const parts = await Promise.all(keys.map(key => db.get(key)));
+        if (parts.some(part => !part)) throw new Error('Import incomplet pour ' + (f.name || 'une pièce jointe') + '. Réessaie de la joindre.');
+        used.push(...keys);
         attachments.push({ name: f.name, type: f.type, data: parts.join('') });
       }
       const total = attachments.reduce((n,f)=>n+Buffer.byteLength(String(f.data||''),'base64'),0);
