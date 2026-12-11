@@ -127,8 +127,7 @@ function compose(p = {}) {
     const close=()=>{suggest.replaceChildren();suggest.hidden=true;};
     function suggestions() {
       const q=input.value.trim().toLowerCase();suggest.replaceChildren();
-      if(!q){close();return;}
-      const matches=contacts.filter(x=>(x.name+' '+x.email).toLowerCase().startsWith(q)||x.email.toLowerCase().startsWith(q)).slice(0,8);
+      const matches=contacts.filter(x=>!q||x.name.toLowerCase().startsWith(q)||x.email.toLowerCase().startsWith(q)).slice(0,12);
       const exact=validMail(q);
       matches.forEach(contact=>{
         const item=el('button','contact-option');item.type='button';
@@ -139,7 +138,7 @@ function compose(p = {}) {
         item.append(av,text);item.onmousedown=e=>e.preventDefault();item.onclick=()=>{addAddress(key,contact.email);input.value='';close();input.focus();};suggest.append(item);
       });
       if(exact&&!matches.some(x=>x.email.toLowerCase()===q)){const item=el('button','contact-option contact-manual','Utiliser '+input.value);item.type='button';item.onclick=()=>{if(addAddress(key,input.value)){input.value='';close();}};suggest.append(item);}
-      if(!suggest.childNodes.length){const none=el('div','contact-empty','Aucun contact correspondant');suggest.append(none);}
+      if(!suggest.childNodes.length){const none=el('div','contact-empty',q?'Aucun contact correspondant':'Aucun contact enregistré');suggest.append(none);}
       suggest.hidden=false;
     }
     input.oninput=suggestions;
@@ -186,7 +185,7 @@ function compose(p = {}) {
   b.append(el('h3','','Nouveau message'),toggles,toWrap,ccWrap,bccWrap,sj,tx,plus,fileInput,filesBox,er,tb);
   tb.append(c,send);w.append(b);document.body.append(w);
   (p.to?tx:rows.to.input).focus();
-  api('contacts?acc='+encodeURIComponent(S.acc.id)).then(j=>{contacts.push(...(j.items||[]));}).catch(e=>{er.textContent='Contacts indisponibles pour le moment. Tu peux toujours saisir les adresses manuellement.';});
+  api('contacts?acc='+encodeURIComponent(S.acc.id)).then(j=>{contacts.push(...(j.items||[]));Object.values(rows).forEach(row=>{if(document.activeElement===row.input)row.input.dispatchEvent(new Event('input'));});}).catch(e=>{er.textContent='Contacts indisponibles pour le moment. Tu peux toujours saisir les adresses manuellement.';});
 }
 function accMenu() {
   const old = $('.pop'); if (old) return old.remove(); const p = el('div', 'pop');
