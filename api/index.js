@@ -98,8 +98,8 @@ module.exports = async (req, res) => {
         attachments.push({ name: f.name, type: f.type, data: parts.join('') });
       }
       const total = attachments.reduce((n,f)=>n+Buffer.byteLength(String(f.data||''),'base64'),0);
-      const max = a.provider === 'google' ? 18*1024*1024 : 2800000;
-      if (total > max) throw new Error(a.provider === 'google' ? 'Les pièces jointes Gmail dépassent la limite sûre de 18 Mo.' : 'Pour Outlook, les pièces jointes sont limitées à 2,8 Mo par envoi.');
+      const max = 18*1024*1024;
+      if (total > max) throw new Error('Les pièces jointes ne peuvent pas dépasser 18 Mo au total par envoi.');
       await M.send(a.provider, at, { ...b, attachments });
       if (used.length) await Promise.all(used.map(k=>db.del(k)));
       return json(200, { ok: true });
