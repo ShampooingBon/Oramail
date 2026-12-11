@@ -162,7 +162,7 @@ function compose(p = {}) {
     er.textContent='';uploading=true;send.disabled=true;
     const max=18*1024*1024;
     for(const file of [...fileInput.files]){
-      if(file.type.startsWith('video/')){
+      if(file.type.startsWith('video/')||/\\.(mp4|mov|m4v|avi|mkv|webm|3gp|mpeg|mpg)$/i.test(file.name)){
         const duration=await new Promise(resolve=>{const url=URL.createObjectURL(file),v=document.createElement('video');v.preload='metadata';v.onloadedmetadata=()=>{const d=v.duration;URL.revokeObjectURL(url);resolve(d);};v.onerror=()=>{URL.revokeObjectURL(url);resolve(Infinity);};v.src=url;});
         if(!Number.isFinite(duration)||duration>60){er.textContent='Vidéo refusée : seules les vidéos de 1 minute maximum sont acceptées ('+file.name+').';continue;}
       }
