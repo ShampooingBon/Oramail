@@ -52,3 +52,8 @@ input:focus,textarea:focus{border-color:var(--b2);box-shadow:inset 0 2px 5px rgb
  #nav{display:flex;gap:4px}.nav{width:auto;padding:8px 10px}.nav span{display:none}.side .pri{width:auto;margin:0;padding:9px 12px;white-space:nowrap}.accb{width:auto;max-width:150px;flex:none}
  .pop{left:8px;right:8px;width:auto;bottom:8px}.top input{width:140px}.top h2{font-size:18px}
  .cols{position:relative}.list{width:100%}.read{display:none;width:100%}.cols.reading .list{display:none}.cols.reading .read{display:block}.back{display:inline-block}.read{padding:14px}}
+
+/* Bouton + de pièces jointes dans la fenêtre de rédaction */
+.attach-plus{position:relative;align-self:flex-start;width:42px;height:42px;margin-top:-3px;margin-bottom:2px;border:1px solid #3a3fc0;border-top-color:#e0e6ff;border-bottom:4px solid #20266f;border-radius:14px;color:#fff;font:700 29px/1 "Segoe UI",sans-serif;text-shadow:0 2px 3px rgba(0,0,0,.35);background:linear-gradient(180deg,#cbd8ff 0%,#829aff 28%,#5865ed 55%,#343bb8 100%);box-shadow:0 9px 16px -5px rgba(58,63,192,.5),inset 0 2px 0 rgba(255,255,255,.8),inset 0 -5px 8px rgba(23,29,111,.45);transition:transform .15s,filter .15s,box-shadow .15s}
+.attach-plus::before{content:"";position:absolute;left:4px;right:4px;top:3px;height:42%;border-radius:10px 10px 55% 55%;background:linear-gradient(180deg,rgba(255,255,255,.75),rgba(255,255,255,.08));pointer-events:none}
+.attach-plus:disabled{opacity:1;cursor:not-allowed;filter:saturate(.88)}
