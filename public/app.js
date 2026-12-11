@@ -25,8 +25,42 @@ function avatar(m) {
 }
 function login(err) {
   app.innerHTML = `<div class="login"><img src="/logo.png" alt="Oramail"><h1>Bienvenue sur Oramail</h1><p>Connecte ton adresse e-mail. Une fenêtre sécurisée de ton fournisseur s'ouvre pour t'authentifier réellement.</p>
-  <a class="btn" href="/api/auth/google/start">Continuer avec Google / Gmail</a>${S.providers.microsoft ? '<a class="btn" href="/api/auth/microsoft/start">Continuer avec Microsoft / Outlook</a>' : ''}<div class="err" id="e"></div></div>`;
+  <a class="btn" href="/api/auth/google/start">Continuer avec Google / Gmail</a>${S.providers.microsoft ? '<a class="btn" href="/api/auth/microsoft/start">Continuer avec Microsoft / Outlook</a>' : ''}<button class="btn" id="other-login" type="button">Autre fournisseur (Free, Orange, SFR, La Poste…)</button><div class="err" id="e"></div></div>`;
+  $('#other-login').onclick = connectOther;
   if (err) $('#e').textContent = err;
+}
+function connectOther() {
+  const w = el('div', 'modal'), b = el('form', 'box'), title = el('h3', '', 'Connecter une autre adresse e-mail');
+  b.style.maxWidth = '460px'; b.style.width = 'min(460px, calc(100vw - 32px))';
+  const field = (label, name, type, placeholder) => {
+    const wrap = el('label', 'other-field'), caption = el('span', '', label), input = el('input');
+    input.name = name; input.type = type || 'text'; input.placeholder = placeholder || ''; input.required = true;
+    input.autocomplete = name === 'password' ? 'current-password' : name === 'email' ? 'email' : 'off';
+    input.style.cssText = 'display:block;width:100%;box-sizing:border-box;margin:6px 0 12px;padding:12px;border:1px solid #ccd3e4;border-radius:10px;background:#fff;color:#202938;font:inherit';
+    wrap.append(caption, input); return { wrap, input };
+  };
+  const providerWrap = el('label', 'other-field'), providerLabel = el('span', '', 'Fournisseur'), provider = el('select');
+  provider.style.cssText = 'display:block;width:100%;box-sizing:border-box;margin:6px 0 12px;padding:12px;border:1px solid #ccd3e4;border-radius:10px;background:#fff;color:#202938;font:inherit';
+  [['free','Free'],['orange','Orange'],['sfr','SFR'],['laposte','La Poste'],['other','Autre fournisseur']].forEach(([v,t])=>{const o=el('option','',t);o.value=v;provider.append(o);});
+  providerWrap.append(providerLabel,provider);
+  const email=field('Adresse e-mail','email','email','nom@exemple.fr'), password=field('Mot de passe ou mot de passe d’application','password','password','Mot de passe');
+  const manual = el('div','other-manual'); manual.hidden = true;
+  const imapHost=field('Serveur IMAP','imapHost','text','imap.exemple.fr'), imapPort=field('Port IMAP (993 ou 143)','imapPort','number','993');
+  const smtpHost=field('Serveur SMTP','smtpHost','text','smtp.exemple.fr'), smtpPort=field('Port SMTP (465 ou 587)','smtpPort','number','465');
+  imapPort.input.value='993'; smtpPort.input.value='465';
+  manual.append(imapHost.wrap,imapPort.wrap,smtpHost.wrap,smtpPort.wrap);
+  const note=el('p','meta','Les serveurs Free, Orange, SFR et La Poste sont configurés automatiquement. Pour un autre fournisseur, demande ses paramètres IMAP/SMTP. Certains fournisseurs exigent un mot de passe d’application ou l’activation d’IMAP.');
+  const error=el('div','err'), actions=el('div','tb'), cancel=el('button','act','Annuler'), submit=el('button','pri','Vérifier et connecter');
+  cancel.type='button'; submit.type='submit'; cancel.onclick=()=>w.remove();
+  provider.onchange=()=>{manual.hidden=provider.value!=='other';};
+  b.onsubmit=async e=>{
+    e.preventDefault(); submit.disabled=true; error.textContent='Vérification de la connexion…';
+    const data={provider:provider.value,email:email.input.value,password:password.input.value};
+    if(provider.value==='other') Object.assign(data,{imapHost:imapHost.input.value,imapPort:imapPort.input.value,smtpHost:smtpHost.input.value,smtpPort:smtpPort.input.value});
+    try { await api('connect/other',{body:data}); w.remove(); toast('Adresse connectée !'); await boot(); }
+    catch(err){error.textContent=err.message;submit.disabled=false;}
+  };
+  actions.append(cancel,submit); b.append(title,providerWrap,email.wrap,password.wrap,manual,note,error,actions); w.append(b); document.body.append(w); email.input.focus();
 }
 function shell() {
   app.innerHTML = `<div class="shell"><aside class="side"><div class="brand"><img src="/logo.png" alt="Oramail"><div><b>Oramail</b><small>VOTRE MESSAGERIE</small></div></div>
@@ -206,7 +240,7 @@ function accMenu() {
     rm.onclick = async () => { if (!confirm('Retirer ' + a.email + ' d\'Oramail ? Vos e-mails restent chez le fournisseur.')) return; await api('remove', { body: { acc: a.id } }); boot(); };
     r.append(s, sel, sy, rm); p.append(r); });
   p.append(el('hr'));
-  if (S.accounts.length < 10) { [['google', 'Ajouter un compte Google'], ['microsoft', 'Ajouter un compte Microsoft']].filter(x => S.providers[x[0]]).forEach(([k, t]) => { const a = el('a', 'btn', t); a.href = `/api/auth/${k}/start`; p.append(a); }); }
+  if (S.accounts.length < 10) { [['google', 'Ajouter un compte Google'], ['microsoft', 'Ajouter un compte Microsoft']].filter(x => S.providers[x[0]]).forEach(([k, t]) => { const a = el('a', 'btn', t); a.href = `/api/auth/${k}/start`; p.append(a); }); const other=el('button','btn','Ajouter une autre adresse e-mail'); other.onclick=()=>{p.remove();connectOther();}; p.append(other); }
   else p.append(el('div', 'meta', 'Maximum de 10 comptes atteint'));
   const lo = el('button', 'act', 'Se déconnecter d\'Oramail'); lo.onclick = async () => { await api('logout', { body: {} }); boot(); }; p.append(lo); document.body.append(p);
 }
