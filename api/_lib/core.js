@@ -9,7 +9,7 @@ const redis = async (...a) => {
   const r = await fetch(env('UPSTASH_REDIS_REST_URL'), { method: 'POST', headers: { Authorization: 'Bearer ' + env('UPSTASH_REDIS_REST_TOKEN') }, body: JSON.stringify(a) });
   const j = await r.json(); if (j.error) throw new Error('Base de données : ' + j.error); return j.result; };
 const db = { get: async k => { const v = await redis('GET', k); return v ? JSON.parse(v) : null; }, set: (k, v) => redis('SET', k, JSON.stringify(v)),
-  once: async k => (await redis('SETNX', k, '1')) === 1, del: k => redis('DEL', k) };
+  once: async k => (await redis('SETNX', k, '1')) === 1, setex: (k, sec, v) => redis('SET', k, JSON.stringify(v), 'EX', sec), del: k => redis('DEL', k) };
 const cookies = req => Object.fromEntries((req.headers.cookie || '').split(/;\s*/).filter(Boolean).map(c => { const i = c.indexOf('='); return [c.slice(0, i), c.slice(i + 1)]; }));
 const setCookie = (res, n, v, age) => res.setHeader('Set-Cookie', [].concat(res.getHeader('Set-Cookie') || [], `${n}=${v}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${age}`));
 const session = req => { try { const s = JSON.parse(dec(cookies(req).sid || '')); return s.exp > Date.now() ? s.uid : null; } catch { return null; } };
