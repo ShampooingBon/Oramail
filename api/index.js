@@ -81,7 +81,7 @@ module.exports = async (req, res) => {
       acc();
       const id = String(b.id || ''), index = Number(b.index), data = String(b.data || '');
       if (!/^[a-zA-Z0-9_-]{12,80}$/.test(id) || !Number.isInteger(index) || index < 0 || index > 100 || !/^[A-Za-z0-9+/=]+$/.test(data) || data.length > 1800000) throw new Error('Bloc de pièce jointe invalide');
-      await db.setex('oa:upload:' + uid + ':' + id + ':' + index, 1800, data);
+      await db.setex('oa:upload:' + uid + ':' + id + ':' + index, 1800, enc(data));
       return json(200, { ok: true });
     }
     if (route === 'send') {
@@ -92,7 +92,8 @@ module.exports = async (req, res) => {
         const id = String(f.uploadId), count = Number(f.chunks);
         if (!/^[a-zA-Z0-9_-]{12,80}$/.test(id) || !Number.isInteger(count) || count < 1 || count > 100) throw new Error('Pièce jointe incomplète');
         const keys = Array.from({ length: count }, (_, i) => 'oa:upload:' + uid + ':' + id + ':' + i);
-        const parts = await Promise.all(keys.map(key => db.get(key)));
+        const stored = await Promise.all(keys.map(key => db.get(key)));
+        const parts = stored.map(part => part ? dec(part) : null);
         if (parts.some(part => !part)) throw new Error('Import incomplet pour ' + (f.name || 'une pièce jointe') + '. Réessaie de la joindre.');
         used.push(...keys);
         attachments.push({ name: f.name, type: f.type, data: parts.join('') });
