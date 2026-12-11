@@ -77,7 +77,7 @@ function show(m) {
   const at = el('div', 'att'); m.attachments.forEach(a => { const l = el('a', '', '📎 ' + a.name); l.href = `/api/attachment?acc=${S.acc.id}&id=${encodeURIComponent(m.id)}&aid=${encodeURIComponent(a.id)}&name=${encodeURIComponent(a.name)}`; at.append(l); }); r.append(at);
   if (m.html) {
     let sourceHtml = m.html;
-    (m.attachments || []).filter(a => a.inline && a.contentId && a.type && /^image\\/(png|jpeg|gif|webp|avif)$/i.test(a.type)).forEach(a => {
+    (m.attachments || []).filter(a => a.inline && a.contentId && a.type && /^image\/(png|jpeg|gif|webp|avif)$/i.test(a.type)).forEach(a => {
       const url = '/api/attachment?acc=' + encodeURIComponent(S.acc.id) + '&id=' + encodeURIComponent(m.id) + '&aid=' + encodeURIComponent(a.id) + '&name=' + encodeURIComponent(a.name) + '&type=' + encodeURIComponent(a.type) + '&inline=1';
       sourceHtml = sourceHtml.split('cid:' + a.contentId).join(location.origin + url);
     });
