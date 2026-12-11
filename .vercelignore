@@ -1,0 +1,15 @@
+desktop
+oramail
+assets
+*.py
+requirements.txt
+pyproject.toml
+Pipfile
+node_modules
+.git
+.env
+*.md
+*.zip
+*.mp4
+*.mov
+*.psd
