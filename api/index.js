@@ -35,8 +35,13 @@ module.exports = async (req, res) => {
         if (s.st !== q.state || s.p !== m[1]) throw new Error('Session de connexion invalide, réessaie');
         if (q.error) throw new Error(q.error_description || q.error);
         const t = await M.exchange(m[1], q.code, `${base}/api/auth/${m[1]}/callback`), mail = t.email.toLowerCase();
-        let uid = session(req) || await db.get('e:' + mail) || crypto.randomUUID();
-        const user = (await db.get('u:' + uid)) || { accounts: [] }, id = rid(m[1], t.email), first = user.accounts.length === 0;
+        const id = rid(m[1], t.email);
+        // Chaque compte connecté possède désormais son propre espace utilisateur.
+        // On ne réutilise plus le uid de la session précédente ni le mapping e-mail historique,
+        // car ils pouvaient regrouper plusieurs adresses dans le même espace.
+        const uid = 'account:' + id;
+        const user = (await db.get('u:' + uid)) || { accounts: [] };
+        const first = user.accounts.length === 0;
         const ex = user.accounts.find(a => a.id === id);
         if (ex) { ex.rt = enc(t.refresh); if (t.picture) ex.picture = t.picture; } else { if (user.accounts.length >= MAX) throw new Error('Maximum 10 comptes atteint'); user.accounts.push({ id, provider: m[1], email: t.email, rt: enc(t.refresh), picture: t.picture || '' }); }
         await db.set('u:' + uid, user); await db.set('e:' + mail, uid); startSession(res, uid); setCookie(res, 'st', '', 0);
