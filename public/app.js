@@ -25,7 +25,7 @@ function avatar(m) {
 }
 function login(err) {
   app.innerHTML = `<div class="login"><img src="/logo.png" alt="Oramail"><h1>Bienvenue sur Oramail</h1><p>Connecte ton adresse e-mail. Une fenêtre sécurisée de ton fournisseur s'ouvre pour t'authentifier réellement.</p>
-  <a class="btn" href="/api/auth/google/start">Continuer avec Google / Gmail</a>${S.providers.microsoft ? '<a class="btn" href="/api/auth/microsoft/start">Continuer avec Microsoft / Outlook</a>' : ''}<button class="btn" id="other-login" type="button">Autre fournisseur (Free, Orange, SFR, La Poste…)</button><div class="err" id="e"></div></div>`;
+  <a class="btn" href="/api/auth/google/start">Continuer avec Google / Gmail</a><button class="btn" id="other-login" type="button">Autre fournisseur (Free, Orange, SFR, La Poste…)</button><div class="err" id="e"></div></div>`;
   $('#other-login').onclick = connectOther;
   if (err) $('#e').textContent = err;
 }
@@ -240,7 +240,7 @@ function accMenu() {
     rm.onclick = async () => { if (!confirm('Retirer ' + a.email + ' d\'Oramail ? Vos e-mails restent chez le fournisseur.')) return; await api('remove', { body: { acc: a.id } }); boot(); };
     r.append(s, sel, sy, rm); p.append(r); });
   p.append(el('hr'));
-  if (S.accounts.length < 10) { [['google', 'Ajouter un compte Google'], ['microsoft', 'Ajouter un compte Microsoft']].filter(x => S.providers[x[0]]).forEach(([k, t]) => { const a = el('a', 'btn', t); a.href = `/api/auth/${k}/start`; p.append(a); }); const other=el('button','btn','Ajouter une autre adresse e-mail'); other.onclick=()=>{p.remove();connectOther();}; p.append(other); }
+  if (S.accounts.length < 10) { [['google', 'Ajouter un compte Google']].filter(x => S.providers[x[0]]).forEach(([k, t]) => { const a = el('a', 'btn', t); a.href = `/api/auth/${k}/start`; p.append(a); }); const other=el('button','btn','Ajouter une autre adresse e-mail'); other.onclick=()=>{p.remove();connectOther();}; p.append(other); }
   else p.append(el('div', 'meta', 'Maximum de 10 comptes atteint'));
   const lo = el('button', 'act', 'Se déconnecter d\'Oramail'); lo.onclick = async () => { await api('logout', { body: {} }); boot(); }; p.append(lo); document.body.append(p);
 }
