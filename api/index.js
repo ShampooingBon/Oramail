@@ -75,8 +75,9 @@ module.exports = async (req, res) => {
         return go('/');
       } catch (e) { return go('/?error=' + encodeURIComponent(e.message)); }
     }
-    const uid = session(req);
+    let uid = session(req);
     if (route === 'me' && !uid) return json(200, { accounts: [], providers: PROV });
+    if (!uid && route === 'connect/other') { uid = crypto.randomUUID(); startSession(res, uid); }
     if (!uid) return json(401, { error: 'Non connecté' });
     if (req.method === 'POST' && req.headers['x-oramail'] !== '1') return json(403, { error: 'Requête refusée' });
     const b = req.body || {}, user = (await db.get('u:' + uid)) || { accounts: [] };
