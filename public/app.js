@@ -76,7 +76,17 @@ function show(m) {
   if (code) { const c = el('div', 'code'), b = el('button', 'pri', 'Copier le code'); c.append(el('span', '', 'Code détecté'), el('b', '', code), b); b.onclick = () => copyCode(code, b); r.append(c); }
   const at = el('div', 'att'); m.attachments.forEach(a => { const l = el('a', '', '📎 ' + a.name); l.href = `/api/attachment?acc=${S.acc.id}&id=${encodeURIComponent(m.id)}&aid=${encodeURIComponent(a.id)}&name=${encodeURIComponent(a.name)}`; at.append(l); }); r.append(at);
   if (m.html) {
+    let sourceHtml = m.html;
+    (m.attachments || []).filter(a => a.inline && a.contentId && a.type && /^image\\/(png|jpeg|gif|webp|avif)$/i.test(a.type)).forEach(a => {
+      const url = '/api/attachment?acc=' + encodeURIComponent(S.acc.id) + '&id=' + encodeURIComponent(m.id) + '&aid=' + encodeURIComponent(a.id) + '&name=' + encodeURIComponent(a.name) + '&type=' + encodeURIComponent(a.type) + '&inline=1';
+      sourceHtml = sourceHtml.replace(new RegExp('cid:' + a.contentId.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\  if (m.html) {
     const { css, html } = cleanHtml(m.html), f = el('iframe', 'mailframe');
+    f.setAttribute('sandbox', 'allow-same-origin allow-popups allow-popups-to-escape-sandbox'); // aucun script ne peut s'exécuter
+    f.srcdoc = `<!doctype html><meta charset="utf-8"><base target="_blank"><style>body{margin:0;font:14px/1.55 "Segoe UI",system-ui,sans-serif;color:#202938;word-break:break-word}img{max-width:100%;height:auto}</style><style>${css}</style>${html}`;
+    f.onload = () => { try { f.style.height = f.contentDocument.documentElement.scrollHeight + 8 + 'px'; } catch (e) {} }; r.append(f);
+  } else { const b = el('div', 'body'); b.append(linkText(m.body)); r.append(b); }'), 'gi'), location.origin + url);
+    });
+    const { css, html } = cleanHtml(sourceHtml), f = el('iframe', 'mailframe');
     f.setAttribute('sandbox', 'allow-same-origin allow-popups allow-popups-to-escape-sandbox'); // aucun script ne peut s'exécuter
     f.srcdoc = `<!doctype html><meta charset="utf-8"><base target="_blank"><style>body{margin:0;font:14px/1.55 "Segoe UI",system-ui,sans-serif;color:#202938;word-break:break-word}img{max-width:100%;height:auto}</style><style>${css}</style>${html}`;
     f.onload = () => { try { f.style.height = f.contentDocument.documentElement.scrollHeight + 8 + 'px'; } catch (e) {} }; r.append(f);
