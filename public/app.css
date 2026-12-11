@@ -56,4 +56,37 @@ input:focus,textarea:focus{border-color:var(--b2);box-shadow:inset 0 2px 5px rgb
 /* Bouton + de pièces jointes dans la fenêtre de rédaction */
 .attach-plus{position:relative;align-self:flex-start;width:42px;height:42px;margin-top:-3px;margin-bottom:2px;border:1px solid #3a3fc0;border-top-color:#e0e6ff;border-bottom:4px solid #20266f;border-radius:14px;color:#fff;font:700 29px/1 "Segoe UI",sans-serif;text-shadow:0 2px 3px rgba(0,0,0,.35);background:linear-gradient(180deg,#cbd8ff 0%,#829aff 28%,#5865ed 55%,#343bb8 100%);box-shadow:0 9px 16px -5px rgba(58,63,192,.5),inset 0 2px 0 rgba(255,255,255,.8),inset 0 -5px 8px rgba(23,29,111,.45);transition:transform .15s,filter .15s,box-shadow .15s}
 .attach-plus::before{content:"";position:absolute;left:4px;right:4px;top:3px;height:42%;border-radius:10px 10px 55% 55%;background:linear-gradient(180deg,rgba(255,255,255,.75),rgba(255,255,255,.08));pointer-events:none}
-.attach-plus:disabled{opacity:1;cursor:not-allowed;filter:saturate(.88)}
+.attach-plus:hover{transform:translateY(-2px);filter:brightness(1.1);box-shadow:0 13px 22px -5px rgba(58,63,192,.58),inset 0 2px 0 rgba(255,255,255,.9),inset 0 -5px 8px rgba(23,29,111,.45)}
+.attach-plus:active{transform:translateY(2px);border-bottom-width:1px}
+.compose-box{max-height:92vh;overflow:auto}
+.compose-box textarea{min-height:150px;height:220px}
+.compose-toggles{display:flex;justify-content:flex-end;gap:8px;margin-top:-4px;margin-bottom:-4px}
+.compose-toggle{border:0;background:none;color:#4b58d8;font-weight:700;padding:4px 7px;border-radius:8px}
+.compose-toggle:hover,.compose-toggle.on{background:#e8edff}
+.recipient-row{display:flex;align-items:flex-start;gap:10px;position:relative;min-height:42px}
+.recipient-row[hidden]{display:none}
+.recipient-label{width:30px;flex:none;color:#69758f;font-size:13px;padding:12px 0 0}
+.recipient-field{min-width:0;flex:1;display:flex;align-items:center;gap:5px;flex-wrap:wrap;border:1px solid #cdd5ee;border-radius:12px;padding:5px 8px;background:linear-gradient(180deg,#f2f5ff,#fbfcff);box-shadow:inset 0 2px 5px rgba(58,63,192,.1),0 1px 0 #fff}
+.recipient-field:focus-within{border-color:var(--b2);box-shadow:0 0 0 3px rgba(90,99,240,.18)}
+.recipient-chips{display:contents}
+.recipient-input{width:auto;min-width:150px;flex:1;border:0!important;box-shadow:none!important;background:transparent!important;padding:7px 4px!important;outline:0}
+.recipient-chip{display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:5px 7px 5px 10px;border-radius:999px;background:linear-gradient(180deg,#edf1ff,#dfe6ff);color:#29366d;font-size:12px;overflow-wrap:anywhere}
+.chip-remove{border:0;border-radius:50%;width:18px;height:18px;padding:0;background:rgba(58,63,192,.12);color:#3440a4;font-weight:700}
+.chip-remove:hover{background:rgba(58,63,192,.25)}
+.contact-suggestions{position:absolute;z-index:12;top:calc(100% + 4px);left:40px;right:0;max-height:250px;overflow:auto;padding:5px;background:#fff;border:1px solid #d5dcf2;border-radius:14px;box-shadow:0 16px 32px rgba(24,36,80,.22)}
+.contact-suggestions[hidden]{display:none}
+.contact-option{display:flex;align-items:center;gap:10px;width:100%;padding:8px;border:0;border-radius:10px;text-align:left;background:#fff;color:var(--ink)}
+.contact-option:hover{background:#edf2ff}
+.contact-avatar{width:34px;height:34px;flex:none;border-radius:50%;display:grid;place-items:center;overflow:hidden;background:linear-gradient(145deg,#9eafff,#525fe0);color:#fff;font-weight:700;box-shadow:0 2px 6px rgba(58,63,192,.22)}
+.contact-avatar img{width:100%;height:100%;object-fit:cover}
+.contact-copy{display:flex;flex-direction:column;min-width:0;gap:2px}
+.contact-copy b,.contact-copy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.contact-copy b{font-size:13px}.contact-copy small{font-size:12px;color:#6b7893}
+.contact-manual{font-size:12px;color:#4652c4;padding:10px}
+.contact-empty{padding:12px;color:#7a849a;font-size:12px}
+.compose-file-input{display:none}
+.compose-files{display:flex;flex-direction:column;gap:6px;max-height:110px;overflow:auto}
+.compose-file{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 9px;border-radius:10px;background:#eef2ff;color:#344258;font-size:12px}
+.compose-file span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:600px){.compose-box{width:96vw;padding:15px}.recipient-row{gap:6px}.recipient-label{width:24px}.contact-suggestions{left:30px}.recipient-input{min-width:110px}}
+
