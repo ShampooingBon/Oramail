@@ -3,12 +3,34 @@ const { env, enc, dec, db, cookies, setCookie, session, startSession } = require
 const M = require('./_lib/mail');
 const MAX = 10, MS_ON = env('MICROSOFT_ENABLED') === '1', PROV = { google: true, microsoft: MS_ON };
 const WELCOME_TXT = 'Bonjour bienvenue dans Oramail!\n\nToute l’équipe Oramail est heureuse de vous accueillir dans votre nouvel espace de messagerie.\n\nVous pourrez bientôt utiliser Oramail pour envoyer et recevoir vos e-mails, gérer vos pièces jointes et organiser vos conversations simplement.\n\nMerci de faire confiance à Oramail.\n\nÀ bientôt,\n\nL’équipe Oramail';
-// Messages officiels Oramail : stockés par utilisateur, indépendants de Gmail. Le message de bienvenue n'est créé qu'une seule fois.
+// Messages officiels Oramail : stockés par utilisateur, indépendants de Gmail.
+// Le message est créé une seule fois, mais toute absence accidentelle est réparée automatiquement.
 async function official(uid) {
-  let l = await db.get('o:' + uid);
-  if (!l && await db.once('ow:' + uid)) { l = [{ id: 'oramail:welcome', official: true, pin: true, sender: 'Équipe Oramail', addr: 'Oramail@équipe.ebv', subject: 'Bienvenue dans Oramail',
-    preview: 'Bonjour bienvenue dans Oramail!', body: WELCOME_TXT, ts: new Date().toISOString(), unread: true, star: false, attachments: [], html: '' }]; await db.set('o:' + uid, l); }
-  return l || (await db.get('o:' + uid)) || [];
+  const key = 'o:' + uid, stampKey = 'ow:' + uid;
+  let l = await db.get(key);
+  if (!Array.isArray(l)) l = [];
+
+  let welcome = l.find(x => x && x.id === 'oramail:welcome');
+  let stamp = await db.get(stampKey);
+  const validStamp = typeof stamp === 'string' && !Number.isNaN(Date.parse(stamp));
+
+  if (!welcome) {
+    // Si l'ancien message a été perdu, restaurer sa date sauvegardée si disponible.
+    const ts = validStamp ? stamp : new Date().toISOString();
+    welcome = { id: 'oramail:welcome', official: true, pin: true, sender: 'Équipe Oramail', addr: 'Oramail@équipe.ebv', subject: 'Bienvenue dans Oramail',
+      preview: 'Bonjour bienvenue dans Oramail!', body: WELCOME_TXT, ts, unread: true, star: false, attachments: [], html: '' };
+    l.unshift(welcome);
+    await db.set(key, l);
+    if (!validStamp) await db.set(stampKey, ts);
+  } else {
+    // Garantir le caractère officiel et épinglé, sans modifier la date d'origine.
+    let changed = false;
+    if (welcome.official !== true) { welcome.official = true; changed = true; }
+    if (welcome.pin !== true) { welcome.pin = true; changed = true; }
+    if (!validStamp && welcome.ts) { await db.set(stampKey, welcome.ts); }
+    if (changed) await db.set(key, l);
+  }
+  return l;
 }
 const rid = (p, e) => crypto.createHash('sha1').update(p + e.toLowerCase()).digest('hex').slice(0, 10);
 
