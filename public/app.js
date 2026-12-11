@@ -134,7 +134,7 @@ function compose(p = {}) {
         const av=el('span','contact-avatar');
         if(contact.photo){const im=new Image();im.src=contact.photo;im.alt='';im.onerror=()=>{av.textContent=(contact.name||contact.email).charAt(0).toUpperCase();};av.append(im);}
         else av.textContent=(contact.name||contact.email).charAt(0).toUpperCase();
-        const text=el('span','contact-copy');text.append(el('b','',contact.name||contact.email),el('small','',contact.email));
+        const text=el('span','contact-copy');text.append(el('b','',contact.email),el('small','',contact.name||contact.email));
         item.append(av,text);item.onmousedown=e=>e.preventDefault();item.onclick=()=>{addAddress(key,contact.email);input.value='';close();input.focus();};suggest.append(item);
       });
       if(exact&&!matches.some(x=>x.email.toLowerCase()===q)){const item=el('button','contact-option contact-manual','Utiliser '+input.value);item.type='button';item.onclick=()=>{if(addAddress(key,input.value)){input.value='';close();}};suggest.append(item);}
