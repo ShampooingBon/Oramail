@@ -24,8 +24,8 @@ function avatar(m) {
   return d;
 }
 function login(err) {
-  app.innerHTML = `<div class="login"><img src="/logo.png" alt="Oramail"><h1>Bienvenue sur Oramail</h1><p>Connecte ton adresse e-mail. Une fenêtre sécurisée de ton fournisseur s'ouvre pour t'authentifier réellement.</p>
-  <a class="btn" href="/api/auth/google/start">Continuer avec Google / Gmail</a><button class="btn" id="other-login" type="button">Autre fournisseur (Free, Orange, SFR, La Poste…)</button><div class="err" id="e"></div></div>`;
+  app.innerHTML = `<div class="login"><img src="/logo.png" alt="Oramail"><h1>Bienvenue sur Oramail</h1><p>Connecte ton adresse e-mail avec Google ou un autre fournisseur compatible.</p>
+  <a class="btn" href="/api/auth/google/start">Continuer avec Google / Gmail</a><button class="btn" id="other-login" type="button">Autre</button><div class="err" id="e"></div></div>`;
   $('#other-login').onclick = connectOther;
   if (err) $('#e').textContent = err;
 }
