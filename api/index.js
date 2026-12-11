@@ -67,8 +67,10 @@ module.exports = async (req, res) => {
       if (q.folder === 'inbox' && !q.page) r.items = (await official(accountUid)).filter(x => x.pin).concat(r.items); // même message que dans « Officiel »
       return json(200, r); }
     if (route === 'attachment') { const a = acc(), buf = await M.attachment(a.provider, await tok(a), q.id, q.aid);
-      res.setHeader('Content-Type', 'application/octet-stream'); res.setHeader('X-Content-Type-Options', 'nosniff');
-      res.setHeader('Content-Disposition', "attachment; filename*=UTF-8''" + encodeURIComponent(q.name || 'piece-jointe')); return res.end(buf); }
+      const imageType = /^image\\/(png|jpeg|gif|webp|avif)$/i.test(q.type || '') ? q.type : 'application/octet-stream';
+      const inline = q.inline === '1' && imageType !== 'application/octet-stream';
+      res.setHeader('Content-Type', imageType); res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Content-Disposition', (inline ? 'inline' : 'attachment') + "; filename*=UTF-8''" + encodeURIComponent(q.name || 'piece-jointe')); return res.end(buf); }
     if (route === 'action' && String(b.id).startsWith('oramail:')) {
       const a = acc(), accountUid = a.uid || uid, l = await official(accountUid), x = l.find(y => y.id === b.id);
       if (!x || !['read', 'star'].includes(b.action)) throw new Error('Action indisponible pour un message officiel');
