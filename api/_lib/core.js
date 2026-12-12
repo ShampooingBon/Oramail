@@ -12,6 +12,23 @@ const db = { get: async k => { const v = await redis('GET', k); return v ? JSON.
   once: async k => (await redis('SETNX', k, '1')) === 1, setex: (k, sec, v) => redis('SET', k, JSON.stringify(v), 'EX', sec), del: k => redis('DEL', k) };
 const cookies = req => Object.fromEntries((req.headers.cookie || '').split(/;\s*/).filter(Boolean).map(c => { const i = c.indexOf('='); return [c.slice(0, i), c.slice(i + 1)]; }));
 const setCookie = (res, n, v, age) => res.setHeader('Set-Cookie', [].concat(res.getHeader('Set-Cookie') || [], `${n}=${v}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${age}`));
-const session = req => { try { const s = JSON.parse(dec(cookies(req).sid || '')); return s.exp > Date.now() ? s.uid : null; } catch { return null; } };
-const startSession = (res, uid) => setCookie(res, 'sid', enc(JSON.stringify({ uid, exp: Date.now() + 30 * 864e5 })), 2592000);
-module.exports = { env, enc, dec, db, cookies, setCookie, session, startSession };
+const sessionKey = token => 'session:' + crypto.createHash('sha256').update(String(token)).digest('hex');
+const session = async req => {
+  const token = cookies(req).sid;
+  if (!token || token.length > 200) return null;
+  try {
+    const s = await db.get(sessionKey(token));
+    return s && s.exp > Date.now() && typeof s.uid === 'string' ? s.uid : null;
+  } catch { return null; }
+};
+const startSession = async (res, uid) => {
+  const token = crypto.randomBytes(32).toString('base64url');
+  const exp = Date.now() + 30 * 864e5;
+  await db.setex(sessionKey(token), 2592000, { uid, exp });
+  setCookie(res, 'sid', token, 2592000);
+};
+const revokeSession = async req => {
+  const token = cookies(req).sid;
+  if (token && token.length <= 200) await db.del(sessionKey(token));
+};
+module.exports = { env, enc, dec, db, cookies, setCookie, session, startSession, revokeSession };
