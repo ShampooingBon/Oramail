@@ -17,10 +17,11 @@ exports.missing = p => { const bad = [...NEED[p], 'APP_SECRET', 'UPSTASH_REDIS_R
     if (p === 'google' && !/\.apps\.googleusercontent\.com$/.test(id)) bad.push('GOOGLE_CLIENT_ID (format invalide : doit finir par .apps.googleusercontent.com)');
     if (p === 'microsoft' && !/^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)) bad.push('MICROSOFT_CLIENT_ID (format invalide : doit ressembler à xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx)'); }
   return bad; };
-exports.authUrl = (p, redirect, state) => { const c = P[p];
-  return c.auth + '?' + new URLSearchParams({ client_id: c.id(), redirect_uri: redirect, response_type: 'code', scope: c.scope, state, ...c.extra }); };
-exports.exchange = async (p, code, redirect) => { const c = P[p];
-  const j = await (await fetch(c.token, form({ client_id: c.id(), client_secret: c.secret(), code, redirect_uri: redirect, grant_type: 'authorization_code' }))).json();
+exports.authUrl = (p, redirect, state, challenge) => { const c = P[p];
+  return c.auth + '?' + new URLSearchParams({ client_id: c.id(), redirect_uri: redirect, response_type: 'code', scope: c.scope, state,
+    code_challenge: challenge, code_challenge_method: 'S256', ...c.extra }); };
+exports.exchange = async (p, code, redirect, verifier) => { const c = P[p];
+  const j = await (await fetch(c.token, form({ client_id: c.id(), client_secret: c.secret(), code, redirect_uri: redirect, grant_type: 'authorization_code', code_verifier: verifier }))).json();
   if (!j.access_token || !j.refresh_token) throw new Error((j.error ? j.error + ' : ' : '') + (j.error_description || 'Autorisation refusée ou incomplète (pas de jeton de rafraîchissement)'));
   const email = p === 'google' ? (await api(GB + '/profile', j.access_token)).emailAddress : ((m) => m.mail || m.userPrincipalName)(await api(MB, j.access_token));
   let picture = ''; if (p === 'google') { try { picture = (await api('https://openidconnect.googleapis.com/v1/userinfo', j.access_token)).picture || ''; } catch (e) {} }
