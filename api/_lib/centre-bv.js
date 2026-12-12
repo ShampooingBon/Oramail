@@ -1,50 +1,18 @@
+'use strict';
+
 /**
- * Connexion de Oramail au Centre BV.
- *
- * Ce module est autonome : il ne modifie pas le jeu et n'envoie rien tant que
- * sendToCentreBV(...) n'est pas appelé explicitement.
- *
- * APP_ID identifie publiquement l'application ; ce n'est PAS un secret.
- * Ne place jamais de clé privée ou de jeton secret dans le code navigateur.
+ * Connexion serveur d'Oramail au Centre BV.
+ * Ce module est exécuté côté serveur, jamais dans /public.
  */
 
-export const CENTRE_BV_APP_NAME = 'Oramail';
-export const CENTRE_BV_APP_ID = 'oramail20222026';
+const CENTRE_BV_APP_NAME = 'Oramail';
+const CENTRE_BV_APP_ID = 'oramail20222026';
 
-export const CENTRE_BV_URL =
+const CENTRE_BV_URL =
   'https://script.google.com/macros/s/AKfycbzFS8TRVz9K4To6MhIxxOcagcWhxhieQM6a6anCoepZlFfnu65QEXOgiYMnJkveCbtr/exec';
 
-export interface CentreBVMessage {
-  /** Le texte exact que Oramail veut transmettre. */
-  message: string;
-  /** Le contexte et l'explication de la demande. */
-  explanation: string;
-  /** Facultatif : catégorie ou type de demande. */
-  type?: string;
-}
-
-export interface CentreBVPayload {
-  application: string;
-  application_id: string;
-  message: string;
-  explanation: string;
-  type: string;
-  sent_at: string;
-}
-
-/**
- * Transmet une demande au Web App Google Apps Script du Centre BV.
- *
- * IMPORTANT : le mode no-cors est utilisé pour permettre l'envoi depuis le
- * navigateur malgré les restrictions CORS possibles de Google Apps Script.
- * Le navigateur ne peut donc pas lire la réponse du serveur : une résolution
- * de cette fonction signifie seulement que la requête a été remise au réseau,
- * pas que le Centre BV l'a acceptée ou traitée.
- */
-export async function sendToCentreBV(
-  request: CentreBVMessage,
-): Promise<{ sent: true; payload: CentreBVPayload }> {
-  if (!request || typeof request.message !== 'string' || !request.message.trim()) {
+async function sendToCentreBV(request = {}) {
+  if (typeof request.message !== 'string' || !request.message.trim()) {
     throw new Error('Le message destiné au Centre BV est obligatoire.');
   }
 
@@ -52,23 +20,56 @@ export async function sendToCentreBV(
     throw new Error("L'explication destinée au Centre BV est obligatoire.");
   }
 
-  const payload: CentreBVPayload = {
+  const payload = {
     application: CENTRE_BV_APP_NAME,
     application_id: CENTRE_BV_APP_ID,
-    message: request.message,
-    explanation: request.explanation,
-    type: request.type?.trim() || 'message',
+    message: request.message.trim(),
+    explanation: request.explanation.trim(),
+    type: typeof request.type === 'string' && request.type.trim()
+      ? request.type.trim()
+      : 'message',
     sent_at: new Date().toISOString(),
   };
 
-  await fetch(CENTRE_BV_URL, {
+  const response = await fetch(CENTRE_BV_URL, {
     method: 'POST',
-    mode: 'no-cors',
     headers: {
-      'Content-Type': 'text/plain;charset=utf-8',
+      'Content-Type': 'application/json; charset=utf-8',
+      Accept: 'application/json',
     },
     body: JSON.stringify(payload),
+    redirect: 'follow',
+    signal: AbortSignal.timeout(20000),
   });
 
-  return { sent: true, payload };
+  const raw = await response.text();
+
+  if (!response.ok) {
+    throw new Error(`Centre BV : erreur HTTP ${response.status}.`);
+  }
+
+  let result;
+  try {
+    result = raw ? JSON.parse(raw) : null;
+  } catch {
+    result = raw;
+  }
+
+  if (result && typeof result === 'object' && result.error) {
+    throw new Error(String(result.error));
+  }
+
+  return {
+    ok: true,
+    application: CENTRE_BV_APP_NAME,
+    application_id: CENTRE_BV_APP_ID,
+    response: result,
+  };
 }
+
+module.exports = {
+  CENTRE_BV_APP_NAME,
+  CENTRE_BV_APP_ID,
+  CENTRE_BV_URL,
+  sendToCentreBV,
+};
