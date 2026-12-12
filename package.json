@@ -7,11 +7,16 @@
     "node": "26.x"
   },
   "scripts": {
-    "dev": "vercel dev"
+    "dev": "vercel dev",
+    "build": "esbuild public/app.js --bundle --format=esm --outfile=public/app.bundle.js"
   },
   "dependencies": {
     "nodemailer": "^6.9.14",
     "imapflow": "^1.0.181",
-    "mailparser": "^3.7.2"
+    "mailparser": "^3.7.2",
+    "@vercel/analytics": "^1.5.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
   }
 }
