@@ -65,7 +65,7 @@ module.exports = async (req, res) => {
         // Le compte Oramail conserve une liste commune de comptes connectés.
         // Chaque adresse garde toutefois son propre UID pour ses messages officiels.
         const accountUid = 'account:' + id;
-        const uid = session(req) || crypto.randomUUID();
+        const uid = await session(req, res) || crypto.randomUUID();
         const user = (await db.get('u:' + uid)) || { accounts: [] };
         const ex = user.accounts.find(a => a.id === id);
         if (ex) { ex.rt = enc(t.refresh); ex.uid = accountUid; if (t.picture) ex.picture = t.picture; }
@@ -78,7 +78,7 @@ module.exports = async (req, res) => {
         return go('/');
       } catch (e) { return go('/?error=' + encodeURIComponent(e.message)); }
     }
-    let uid = session(req);
+    let uid = await session(req, res);
     if (route === 'me' && !uid) return json(200, { accounts: [], providers: PROV });
     if (!uid && route === 'connect/other') { uid = crypto.randomUUID(); startSession(res, uid); }
     if (!uid) return json(401, { error: 'Non connecté' });
