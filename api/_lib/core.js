@@ -13,13 +13,22 @@ const db = { get: async k => { const v = await redis('GET', k); return v ? JSON.
 const cookies = req => Object.fromEntries((req.headers.cookie || '').split(/;\s*/).filter(Boolean).map(c => { const i = c.indexOf('='); return [c.slice(0, i), c.slice(i + 1)]; }));
 const setCookie = (res, n, v, age) => res.setHeader('Set-Cookie', [].concat(res.getHeader('Set-Cookie') || [], `${n}=${v}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${age}`));
 const sessionKey = token => 'session:' + crypto.createHash('sha256').update(String(token)).digest('hex');
-const session = async req => {
+const session = async (req, res) => {
   const token = cookies(req).sid;
   if (!token || token.length > 200) return null;
   try {
     const s = await db.get(sessionKey(token));
-    return s && s.exp > Date.now() && typeof s.uid === 'string' ? s.uid : null;
+    if (s && s.exp > Date.now() && typeof s.uid === 'string') return s.uid;
   } catch { return null; }
+  // Migration transparente des anciennes sessions chiffrées : conserver les comptes déjà connectés.
+  try {
+    const old = JSON.parse(dec(token));
+    if (old && old.exp > Date.now() && typeof old.uid === 'string') {
+      if (res) await startSession(res, old.uid);
+      return old.uid;
+    }
+  } catch {}
+  return null;
 };
 const startSession = async (res, uid) => {
   const token = crypto.randomBytes(32).toString('base64url');
