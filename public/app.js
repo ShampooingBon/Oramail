@@ -1,3 +1,7 @@
+import "./lib.js";
+import { inject } from "@vercel/analytics";
+inject();
+
 (() => {
 const { findCode, cleanHtml, linkText, rootDomain } = window.OM;
 const $ = (s, r = document) => r.querySelector(s);
