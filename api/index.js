@@ -49,15 +49,18 @@ module.exports = async (req, res) => {
     if (m && m[2] === 'start') {
       if (m[1] === 'microsoft' && !MS_ON) return go('/?error=' + encodeURIComponent('La connexion Microsoft est temporairement désactivée'));
       const miss = M.missing(m[1]); if (miss.length) return go('/?error=' + encodeURIComponent('Configuration manquante sur Vercel : ' + miss.join(', ')));
-      const st = crypto.randomBytes(16).toString('hex'); setCookie(res, 'st', enc(JSON.stringify({ st, p: m[1] })), 600);
-      return go(M.authUrl(m[1], `${base}/api/auth/${m[1]}/callback`, st));
+      const st = crypto.randomBytes(32).toString('hex');
+      const verifier = crypto.randomBytes(32).toString('base64url');
+      const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
+      setCookie(res, 'st', enc(JSON.stringify({ st, p: m[1], verifier })), 600);
+      return go(M.authUrl(m[1], `${base}/api/auth/${m[1]}/callback`, st, challenge));
     }
     if (m) {
       try {
         const s = JSON.parse(dec(cookies(req).st || ''));
-        if (s.st !== q.state || s.p !== m[1]) throw new Error('Session de connexion invalide, réessaie');
+        if (s.st !== q.state || s.p !== m[1] || typeof s.verifier !== 'string') throw new Error('Session de connexion invalide, réessaie');
         if (q.error) throw new Error(q.error_description || q.error);
-        const t = await M.exchange(m[1], q.code, `${base}/api/auth/${m[1]}/callback`), mail = t.email.toLowerCase();
+        const t = await M.exchange(m[1], q.code, `${base}/api/auth/${m[1]}/callback`, s.verifier), mail = t.email.toLowerCase();
         const id = rid(m[1], t.email);
         // Le compte Oramail conserve une liste commune de comptes connectés.
         // Chaque adresse garde toutefois son propre UID pour ses messages officiels.
