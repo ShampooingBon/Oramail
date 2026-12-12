@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const { env, enc, dec, db, cookies, setCookie, session, startSession } = require('./_lib/core');
 const M = require('./_lib/mail');
 const IMAP = require('./_lib/imap');
+const CENTRE_BV = require('./_lib/centre-bv');
 const MAX = 10, MS_ON = env('MICROSOFT_ENABLED') === '1', PROV = { google: true, microsoft: MS_ON };
 const WELCOME_TXT = 'Bonjour bienvenue dans Oramail!\n\nToute l’équipe Oramail est heureuse de vous accueillir dans votre nouvel espace de messagerie.\n\nVous pourrez bientôt utiliser Oramail pour envoyer et recevoir vos e-mails, gérer vos pièces jointes et organiser vos conversations simplement.\n\nMerci de faire confiance à Oramail.\n\nÀ bientôt,\n\nL’équipe Oramail';
 // Messages officiels Oramail : stockés par utilisateur, indépendants de Gmail.
@@ -84,6 +85,15 @@ module.exports = async (req, res) => {
     if (!uid) return json(401, { error: 'Non connecté' });
     if (req.method === 'POST' && req.headers['x-oramail'] !== '1') return json(403, { error: 'Requête refusée' });
     const b = req.body || {}, user = (await db.get('u:' + uid)) || { accounts: [] };
+    if (route === 'centre-bv') {
+      if (req.method !== 'POST') return json(405, { error: 'Méthode non autorisée' });
+      const result = await CENTRE_BV.sendToCentreBV({
+        message: b.message,
+        explanation: b.explanation,
+        type: b.type,
+      });
+      return json(200, result);
+    }
     const acc = () => { const a = user.accounts.find(x => x.id === (q.acc || b.acc)); if (!a) throw new Error('Compte introuvable'); return a; };
     if (route === 'connect/other') {
       if (user.accounts.length >= MAX && !user.accounts.some(x => x.email.toLowerCase() === String(b.email || '').trim().toLowerCase())) throw new Error('Maximum 10 comptes atteint');
