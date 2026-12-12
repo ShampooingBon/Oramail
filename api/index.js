@@ -73,14 +73,14 @@ module.exports = async (req, res) => {
           if (user.accounts.length >= MAX) throw new Error('Maximum 10 comptes atteint');
           user.accounts.push({ id, uid: accountUid, provider: m[1], email: t.email, rt: enc(t.refresh), picture: t.picture || '' });
         }
-        await db.set('u:' + uid, user); await db.set('e:' + mail, accountUid); startSession(res, uid); setCookie(res, 'st', '', 0);
+        await db.set('u:' + uid, user); await db.set('e:' + mail, accountUid); await startSession(res, uid); setCookie(res, 'st', '', 0);
         await official(accountUid); // messages officiels propres à cette adresse
         return go('/');
       } catch (e) { return go('/?error=' + encodeURIComponent(e.message)); }
     }
     let uid = await session(req, res);
     if (route === 'me' && !uid) return json(200, { accounts: [], providers: PROV });
-    if (!uid && route === 'connect/other') { uid = crypto.randomUUID(); startSession(res, uid); }
+    if (!uid && route === 'connect/other') uid = crypto.randomUUID();
     if (!uid) return json(401, { error: 'Non connecté' });
     if (req.method === 'POST' && req.headers['x-oramail'] !== '1') return json(403, { error: 'Requête refusée' });
     const b = req.body || {}, user = (await db.get('u:' + uid)) || { accounts: [] };
@@ -93,7 +93,7 @@ module.exports = async (req, res) => {
       const account = { id, uid: accountUid, provider: 'imap', email: config.email, secret: enc(JSON.stringify(config)), picture: '' };
       const index = user.accounts.findIndex(x => x.id === id);
       if (index >= 0) user.accounts[index] = account; else user.accounts.push(account);
-      await db.set('u:' + uid, user); await db.set('e:' + config.email, accountUid);
+      await db.set('u:' + uid, user); await db.set('e:' + config.email, accountUid); await startSession(res, uid);
       await official(accountUid);
       return json(200, { ok: true, account: { id, email: config.email, provider: 'imap' } });
     }
@@ -145,7 +145,7 @@ module.exports = async (req, res) => {
       return json(200, { ok: true });
     }
     if (route === 'remove') { acc(); user.accounts = user.accounts.filter(x => x.id !== b.acc); await db.set('u:' + uid, user); return json(200, { ok: true }); }
-    if (route === 'logout') { setCookie(res, 'sid', '', 0); return json(200, { ok: true }); }
+    if (route === 'logout') { await revokeSession(req); setCookie(res, 'sid', '', 0); return json(200, { ok: true }); }
     return json(404, { error: 'Introuvable' });
   } catch (e) { return json(500, { error: e.message }); }
 };
